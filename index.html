@@ -405,7 +405,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="05Dec-1216";
+const BUILD="05Dec-1223";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -1531,7 +1531,7 @@ const syncEmpty=id=>id.startsWith('d-')?{days:{}}:id.startsWith('a-')?{k:id.spli
 const syncErr=e=>String((e&&(e.message||e.code||e.details))||e||'unknown error').slice(0,160);
 function syncChipText(){
   if(typeof CLOUD==='undefined'||typeof cloudConfigured!=='function')return '';
-  if(!cloudConfigured())return (typeof claude!=='undefined'&&SYNC.col)?'':'Sync not set up · tap to set up';
+  if(!cloudConfigured())return '';
   if(SYNC.state==='signedout'||(!CLOUD.user&&SYNC.state!=='connecting'&&SYNC.state!=='error'))return 'Not signed in · tap to sign in';
   if(SYNC.state==='error')return 'Sync problem · tap for details';
   if(SYNC.state==='ok')return 'Synced · '+((CLOUD.user&&CLOUD.user.email)||'signed in');
@@ -1543,7 +1543,7 @@ function syncStatus(){
   const c=document.getElementById('sync-chip');if(c){c.textContent=syncChipText();c.className='sync-chip '+(SYNC.state==='error'?'bad':SYNC.state==='ok'?'ok':'')}
 }
 function syncText(){
-  if(SYNC.state==='off')return 'Cloud sync is not set up. Tap Connect sync below and paste your Supabase URL and key. Until then your data is saved on this device only.';
+  if(SYNC.state==='off')return 'Cloud sync is not available in this copy of Fern. Your data is saved on this device only.';
   if(SYNC.state==='signedout')return 'Not signed in. Your data is saved on this device only.';
   if(SYNC.state==='connecting')return 'Connecting…';
   if(SYNC.state==='syncing')return 'Syncing…';
@@ -1809,7 +1809,7 @@ async function cloudSignOut(){
 }
 const cloudAccountHtml=()=>{
   if(typeof CLOUD==='undefined')return '';
-  if(!cloudConfigured()){return typeof claude!=='undefined'&&SYNC.col?'':`<div class="btnrow"><button class="btn primary" data-act="cloud-setup">Connect sync</button></div>`}
+  if(!cloudConfigured())return ''
   if(typeof claude!=='undefined'&&SYNC.col&&!CLOUD.user)return '';
   return CLOUD.user?`<p class="muted" style="margin:8px 0 0">Signed in as <b>${esc(CLOUD.user.email||'')}</b></p><div class="btnrow"><button class="btn" data-act="cloud-signout">Sign out</button></div>`:`<div class="btnrow"><button class="btn primary" data-act="cloud-signin">Sign in or create account</button></div>`;
 };
