@@ -392,6 +392,9 @@ html[data-tab=more] body{background:linear-gradient(180deg,#e6e0f0,#efe9f0 50%,#
 .dp-f{display:flex;align-items:center;gap:8px}
 input[data-dp]{cursor:pointer}
 
+.sync-chip{align-self:center;border:1px solid var(--line);background:var(--surface-solid);border-radius:99px;padding:5px 14px;font:inherit;font-size:13px;font-weight:650;color:var(--muted);cursor:pointer}
+.sync-chip.ok{color:var(--good,#2f9e6f)}.sync-chip.bad{color:#b3412f;border-color:#e3a89e;background:#fdeeea}
+
 </style>
 </head>
 <body>
@@ -402,7 +405,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="05Dec-1152";
+const BUILD="05Dec-1216";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -946,7 +949,7 @@ const sampleNote=()=>S.sample?`<div class="notice">You are looking at sample dat
 
 /* ================= TODAY ================= */
 const FERN=`<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="75" cy="75" r="71" fill="none" stroke="#7fd3a0" stroke-width="6"/><svg x="7.5" y="7.5" width="135" height="135" viewBox="1 1.5 50 50"><path d="M28.0 45.9 L28.0 44.9 L27.9 43.8 L27.7 42.8 L27.5 41.8 L27.2 40.8 L26.9 39.8 L26.6 38.9 L26.3 37.9 L25.9 37.0 L25.6 36.1 L25.2 35.2 L24.8 34.3 L24.5 33.4 L24.1 32.5 L23.8 31.6 L23.5 30.7 L23.1 29.8 L22.9 28.8 L22.6 27.9 L22.4 26.9 L22.2 25.8 L22.1 24.8 L22.0 23.7 L22.0 22.5 L22.0 21.3 L22.1 20.1 L22.2 18.8 L22.4 17.4 L22.7 15.9 L23.1 14.3 L23.3 13.2 L23.5 12.3 L23.8 11.5 L24.3 10.7 L24.8 10.1 L25.4 9.4 L26.1 8.9 L26.9 8.5 L27.6 8.2 L28.4 8.0 L29.3 7.9 L30.1 7.9 L30.9 8.1 L31.6 8.3 L32.3 8.6 L33.0 9.0 L33.6 9.5 L34.1 10.1 L34.5 10.7 L34.9 11.4 L35.1 12.1 L35.3 12.8 L35.3 13.5 L35.3 14.2 L35.1 14.9 L34.9 15.5 L34.6 16.1 L34.2 16.7 L33.7 17.2 L33.2 17.6 L32.7 18.0 L32.1 18.2 L31.5 18.4 L30.9 18.5 L30.3 18.5 L29.7 18.4 L29.1 18.3 L28.6 18.1 L28.1 17.8 L27.6 17.5 L27.3 17.1 L26.9 16.6 L26.7 16.2 L26.5 15.7 L26.3 15.2 L26.3 14.7 L26.3 14.2 L26.4 13.7 L26.5 13.2 L26.7 12.8 L26.9 12.4 L27.2 12.0 L27.6 11.7 L27.9 11.5 L28.3 11.3 L28.7 11.2 L29.1 11.1 L29.5 11.1 L29.9 11.1 L30.3 11.2 L30.7 11.3 L31.0 11.5 L31.3 11.7 L31.5 11.9 L31.7 12.2 L31.9 12.5 L32.0 12.8 L32.1 13.1 L32.2 13.4 L32.2 13.7 L32.1 14.0 L32.0 14.2 L31.9 14.5 L31.8 14.7 L31.6 14.9 L31.5 15.1 L31.3 15.2 L31.1 15.3 L30.8 15.4 L30.6 15.4 L30.8 16.8 L31.1 16.8 L31.5 16.7 L31.9 16.5 L32.3 16.3 L32.7 16.0 L33.0 15.7 L33.3 15.3 L33.5 14.8 L33.7 14.4 L33.8 13.9 L33.8 13.3 L33.8 12.8 L33.7 12.3 L33.5 11.7 L33.2 11.2 L32.9 10.8 L32.5 10.3 L32.0 9.9 L31.5 9.6 L30.9 9.4 L30.3 9.2 L29.6 9.1 L28.9 9.1 L28.3 9.2 L27.6 9.4 L27.0 9.7 L26.4 10.1 L25.8 10.6 L25.3 11.1 L24.9 11.7 L24.5 12.4 L24.3 13.1 L24.1 13.9 L24.1 14.7 L24.1 15.5 L24.3 16.3 L24.6 17.1 L25.0 17.9 L25.5 18.6 L26.1 19.2 L26.8 19.8 L27.5 20.2 L28.3 20.6 L29.2 20.8 L30.1 21.0 L31.1 21.0 L32.0 20.9 L33.0 20.6 L33.9 20.2 L34.7 19.7 L35.5 19.1 L36.2 18.4 L36.8 17.5 L37.3 16.6 L37.7 15.7 L37.9 14.6 L38.0 13.6 L38.0 12.5 L37.8 11.4 L37.5 10.3 L37.0 9.3 L36.4 8.4 L35.6 7.5 L34.8 6.7 L33.8 6.1 L32.7 5.6 L31.6 5.2 L30.4 5.0 L29.2 4.9 L28.0 5.0 L26.7 5.3 L25.6 5.7 L24.4 6.3 L23.4 7.0 L22.5 7.9 L21.6 8.9 L21.0 10.0 L20.4 11.3 L20.1 12.5 L19.9 13.7 L19.5 15.2 L19.1 16.8 L18.9 18.3 L18.7 19.7 L18.6 21.1 L18.5 22.5 L18.5 23.8 L18.6 25.1 L18.8 26.3 L18.9 27.5 L19.2 28.6 L19.4 29.8 L19.7 30.8 L20.0 31.9 L20.3 32.9 L20.7 33.8 L21.0 34.8 L21.4 35.7 L21.7 36.6 L22.1 37.5 L22.4 38.4 L22.7 39.2 L23.0 40.1 L23.3 40.9 L23.5 41.8 L23.7 42.6 L23.8 43.4 L23.9 44.3 L24.0 45.1 L24.0 46.1Z" fill="#3aa383"/><circle cx="26.0" cy="46.0" r="2" fill="#3aa383"/><circle cx="30.7" cy="16.1" r="0.7" fill="#3aa383"/><path d="M0 0C2.6 -2.9 8.2 -0.8 12.0 1.7C8.2 4.1 2.6 2.9 0 0Z" transform="translate(25.8 43.7) rotate(-156)" fill="#7fd3a0"/><path d="M0 0C2.4 -2.6 7.5 -3.8 11.0 -1.5C7.5 0.7 2.4 2.6 0 0Z" transform="translate(25.1 40.4) rotate(-49)" fill="#4fb88a"/><path d="M0 0C2.2 -2.4 6.8 -0.6 10.0 1.4C6.8 3.4 2.2 2.4 0 0Z" transform="translate(23.8 36.6) rotate(-170)" fill="#7fd3a0"/><path d="M0 0C2.0 -2.2 6.1 -3.1 9.0 -1.3C6.1 0.6 2.0 2.2 0 0Z" transform="translate(22.1 32.2) rotate(-52)" fill="#4fb88a"/><path d="M0 0C1.6 -1.8 5.1 -0.5 7.5 1.1C5.1 2.6 1.6 1.8 0 0Z" transform="translate(20.7 27.4) rotate(-159)" fill="#7fd3a0"/><path d="M0 0C1.3 -1.4 4.1 -2.1 6.0 -0.8C4.1 0.4 1.3 1.4 0 0Z" transform="translate(20.2 22.5) rotate(-32)" fill="#4fb88a"/></svg></svg>`;
-const homeHead=()=>pageHead('Fern','Your day and how it is trending')+segCtl([['today','Today'],['week','Week'],['month','Month'],['year','Year']],ui.homeSeg,'home-seg');
+const homeHead=()=>pageHead('Fern','Your day and how it is trending')+syncChipHtml()+segCtl([['today','Today'],['week','Week'],['month','Month'],['year','Year']],ui.homeSeg,'home-seg');
 function viewHome(){return ui.homeSeg==='today'?viewToday():viewSummary()}
 function viewToday(){
   const d=ui.date,day=getDay(d),G=S.settings.goals;
@@ -1244,7 +1247,7 @@ function viewSummary(){
 function viewMore(){
   const s=ui.moreSeg;
   if(!s){
-    return pageHead('More','Notes, reminders and settings')+`<section class="card"><div class="list">
+    return pageHead('More','Notes, reminders and settings')+syncChipHtml()+`<section class="card"><div class="list">
       <button class="item" data-act="more-go" data-v="notes"><span class="thumb c1">${ic('note')}</span><span class="item-main"><b>Notes</b><small>${S.notes.length} saved</small></span>${ic('chev')}</button>
       <button class="item" data-act="more-go" data-v="reminders"><span class="thumb c2">${ic('bell')}</span><span class="item-main"><b>Reminders</b><small>${S.reminders.filter(r=>r.on).length} active</small></span>${ic('chev')}</button>
       <button class="item" data-act="more-go" data-v="settings"><span class="thumb c3">${ic('gear')}</span><span class="item-main"><b>Goals and settings</b><small>Targets, units, backup</small></span>${ic('chev')}</button></div></section>${sampleNote()}`;
@@ -1274,7 +1277,7 @@ function viewMore(){
     <section class="card"><h3>Diet colours (calories per day)</h3><p class="muted" style="margin:0">Set the daily calories for each colour. Green should be the lowest number and red the highest. Rename the labels to match your plan.</p>${['g','a','r'].map(k=>`<div class="fields" style="grid-template-columns:1fr 120px"><div class="field"><label for="rg-l${k}">${RAGN[k]} means</label><input id="rg-l${k}" type="text" value="${esc(S.settings.rag['l'+k])}" data-bind="set:rag.l${k}"></div><div class="field"><label for="rg-${k}">${RAGN[k]} up to</label><input id="rg-${k}" type="number" inputmode="numeric" value="${S.settings.rag[k]}" data-bind="set:rag.${k}"></div></div>`).join('')}<small>Example: green 1,500 for about 1 kg loss a week, amber 1,800 for about 0.5 kg, red 2,100 for maintenance. Anything above the red number is still shown as red.</small></section>
     <section class="card"><h3>Units</h3><div class="fields"><div class="field"><label for="u-w">Weight</label><select id="u-w" data-bind="set:units.w"><option ${U.w==='kg'?'selected':''}>kg</option><option ${U.w==='lb'?'selected':''}>lb</option></select></div><div class="field"><label for="u-m">Measurements</label><select id="u-m" data-bind="set:units.m"><option ${U.m==='cm'?'selected':''}>cm</option><option ${U.m==='in'?'selected':''}>in</option></select></div></div><small>Changing units relabels your numbers. It does not convert them.</small></section>
     <section class="card"><h3>Cycle defaults</h3><div class="fields">${fld('c-l','Cycle length (days)','cycle.len',C.len)}${fld('c-p','Period length (days)','cycle.period',C.period)}</div><small>Used until you have logged two periods.</small></section>
-    <section class="card"><h3>Your data</h3><p style="margin:0" class="muted">Saved on this device. With an account, Fern also syncs privately, so your other devices stay up to date.</p><p id="sync-status" class="muted" style="margin:8px 0 0">${syncText()}</p>${cloudAccountHtml()}${SYNC.col?'<div class="btnrow"><button class="btn" data-act="sync-now">Sync now</button></div>':''}<p class="muted" style="margin:12px 0 0">Backups are still a good idea.</p><p class="muted" style="margin:6px 0 0;font-size:12px">App version ${BUILD}</p><div class="btnrow"><button class="btn" data-act="export">Download backup</button><button class="btn" data-act="restore">Restore backup</button></div><div class="btnrow"><button class="btn" data-act="sample">Load sample data</button><button class="btn danger" data-act="clear-all">Delete everything</button></div></section>`;
+    <section class="card"><h3>Your data</h3><p style="margin:0" class="muted">Saved on this device. With an account, Fern also syncs privately, so your other devices stay up to date.</p><p id="sync-status" class="muted" style="margin:8px 0 0">${syncText()}</p>${cloudAccountHtml()}${(SYNC.col||(typeof CLOUD!=='undefined'&&CLOUD.user))?'<div class="btnrow"><button class="btn" data-act="sync-now">Sync now</button></div>':''}<p class="muted" style="margin:12px 0 0">Backups are still a good idea.</p><p class="muted" style="margin:6px 0 0;font-size:12px">App version ${BUILD}</p><div class="btnrow"><button class="btn" data-act="export">Download backup</button><button class="btn" data-act="restore">Restore backup</button></div><div class="btnrow"><button class="btn" data-act="sample">Load sample data</button><button class="btn danger" data-act="clear-all">Delete everything</button></div></section>`;
 }
 
 
@@ -1525,15 +1528,26 @@ function syncShard(){
   return {docs,imgs};
 }
 const syncEmpty=id=>id.startsWith('d-')?{days:{}}:id.startsWith('a-')?{k:id.split('-')[1],items:[]}:id.startsWith('o-')?{ids:[]}:null;
+const syncErr=e=>String((e&&(e.message||e.code||e.details))||e||'unknown error').slice(0,160);
+function syncChipText(){
+  if(typeof CLOUD==='undefined'||typeof cloudConfigured!=='function')return '';
+  if(!cloudConfigured())return (typeof claude!=='undefined'&&SYNC.col)?'':'Sync not set up · tap to set up';
+  if(SYNC.state==='signedout'||(!CLOUD.user&&SYNC.state!=='connecting'&&SYNC.state!=='error'))return 'Not signed in · tap to sign in';
+  if(SYNC.state==='error')return 'Sync problem · tap for details';
+  if(SYNC.state==='ok')return 'Synced · '+((CLOUD.user&&CLOUD.user.email)||'signed in');
+  return 'Syncing…';
+}
+const syncChipHtml=()=>{const t=syncChipText();return t?`<button type="button" class="sync-chip ${SYNC.state==='error'?'bad':SYNC.state==='ok'?'ok':''}" id="sync-chip" data-act="goto-account">${esc(t)}</button>`:''};
 function syncStatus(){
   const e=document.getElementById('sync-status');if(e)e.textContent=syncText();
+  const c=document.getElementById('sync-chip');if(c){c.textContent=syncChipText();c.className='sync-chip '+(SYNC.state==='error'?'bad':SYNC.state==='ok'?'ok':'')}
 }
 function syncText(){
-  if(SYNC.state==='off')return 'Cloud sync is not set up. Your data is saved on this device only.';
+  if(SYNC.state==='off')return 'Cloud sync is not set up. Tap Connect sync below and paste your Supabase URL and key. Until then your data is saved on this device only.';
   if(SYNC.state==='signedout')return 'Not signed in. Your data is saved on this device only.';
   if(SYNC.state==='connecting')return 'Connecting…';
   if(SYNC.state==='syncing')return 'Syncing…';
-  if(SYNC.state==='error')return 'Could not sync'+(SYNC.err?': '+SYNC.err:'')+'. It will retry.';
+  if(SYNC.state==='error')return 'Could not sync'+(SYNC.err?': '+SYNC.err:'')+'. It will retry. If this keeps happening, send this message to whoever set up your Fern.';
   const s=Math.round((Date.now()-SYNC.last)/1000);
   return 'Synced '+(s<10?'just now':s<90?s+' seconds ago':Math.round(s/60)+' minutes ago')+(SYNC.err?' · '+SYNC.err:'');
 }
@@ -1562,7 +1576,7 @@ async function syncPush(){
     }
     await store.save(JSON.parse(JSON.stringify(S)));
     SYNC.last=Date.now();SYNC.state='ok';
-  }catch(e){SYNC.state='error';SYNC.err=(e&&e.code)||''}
+  }catch(e){SYNC.state='error';SYNC.err=syncErr(e)}
   SYNC.busy=false;syncStatus();
   if(SYNC.again){SYNC.again=false;syncSoon()}
 }
@@ -1645,7 +1659,7 @@ function syncStart(col,uid){
   SYNC.col=col;SYNC.first=true;SYNC.imgs={};SYNC.remote={};
   SYNC.state='connecting';syncStatus();
   clearTimeout(SYNC.t);SYNC.t=setTimeout(()=>{if(SYNC.first){SYNC.state='error';SYNC.err='cannot reach the cloud yet';syncStatus()}},10000);
-  SYNC.unsub=col.onSnapshot(syncOnSnapshot,e=>{SYNC.state='error';SYNC.err=(e&&(e.code||e.message))||'';syncStatus()});
+  SYNC.unsub=col.onSnapshot(syncOnSnapshot,e=>{SYNC.state='error';SYNC.err=syncErr(e);syncStatus()});
 }
 function syncStop(){
   if(SYNC.unsub){try{SYNC.unsub()}catch(e){}SYNC.unsub=null}
@@ -1676,11 +1690,18 @@ async function syncReplace(){ /* make the cloud copy match this device exactly (
     S.sync={h:{},t:{},o:{},uid:S.sync.uid};SYNC.imgs={};SYNC.remote={};
     SYNC.first=false;
     await syncPush();
-  }catch(e){SYNC.first=false;SYNC.state='error';SYNC.err=(e&&e.code)||'';syncStatus()}
+  }catch(e){SYNC.first=false;SYNC.state='error';SYNC.err=syncErr(e);syncStatus()}
 }
 
 /* ================= cloud accounts (Supabase) for use outside Claude ================= */
-const CLOUD={sb:null,user:null,cfg:(typeof window!=='undefined'&&window.FERN_CONFIG)||{}};
+const cloudUrl=u=>String(u||'').trim().replace(/\/rest\/v1.*$/,'').replace(/\/+$/,'');
+const cloudLoadCfg=()=>{
+  const c=Object.assign({},(typeof window!=='undefined'&&window.FERN_CONFIG)||{});
+  try{const o=JSON.parse(localStorage.getItem('fern_cfg')||'null');if(o)for(const k of ['supabaseUrl','supabaseKey','vapidPublicKey'])if(o[k]&&!c[k])c[k]=o[k]}catch(e){}
+  c.supabaseUrl=cloudUrl(c.supabaseUrl);c.supabaseKey=String(c.supabaseKey||'').trim();
+  return c;
+};
+const CLOUD={sb:null,user:null,cfg:cloudLoadCfg()};
 const cloudConfigured=()=>!!(CLOUD.cfg.supabaseUrl&&CLOUD.cfg.supabaseKey);
 function loadScript(src){return new Promise((res,rej)=>{if(window.supabase)return res();const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s)})}
 function cloudCollection(sb){
@@ -1729,7 +1750,7 @@ async function cloudInit(){
   try{
     await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js');
     CLOUD.sb=window.supabase.createClient(CLOUD.cfg.supabaseUrl,CLOUD.cfg.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  }catch(e){SYNC.state='error';SYNC.err='could not reach the sync service';syncStatus();return}
+  }catch(e){SYNC.state='error';SYNC.err='could not load the sync service (check your internet connection)';syncStatus();return}
   syncWire();
   const apply=session=>{
     const u=session&&session.user;
@@ -1737,8 +1758,8 @@ async function cloudInit(){
     else if(!u&&CLOUD.user){CLOUD.user=null;syncStop();SYNC.state='signedout';syncStatus()}
     else if(!u){SYNC.state='signedout';syncStatus()}
   };
-  const {data}=await CLOUD.sb.auth.getSession();apply(data&&data.session);
-  CLOUD.sb.auth.onAuthStateChange((_e,session)=>apply(session));
+  try{const {data}=await CLOUD.sb.auth.getSession();apply(data&&data.session)}catch(e){SYNC.state='error';SYNC.err=syncErr(e);syncStatus()}
+  CLOUD.sb.auth.onAuthStateChange((_e,session)=>{setTimeout(()=>apply(session),0)});
 }
 function openAccountSheet(){
   if(!cloudConfigured()){toast('Cloud sync is not set up for this copy of Fern.');return}
@@ -1766,6 +1787,18 @@ function openAccountSheet(){
       closeSheet();toast('Signed in. Syncing…');
     }});
 }
+function openSetupSheet(){
+  const c=CLOUD.cfg;
+  openSheet({title:'Connect sync',saveLabel:'Save and connect',
+    html:`<p class="muted" style="margin:0">Paste the two values from Supabase (Project Settings, then API). They are saved on this device.</p><div class="field"><label for="cs-u">Project URL</label><input id="cs-u" name="url" type="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://xxxx.supabase.co" value="${esc(c.supabaseUrl||'')}"></div><div class="field"><label for="cs-k">Publishable (anon) key</label><input id="cs-k" name="key" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="sb_publishable_… or eyJ…" value="${esc(c.supabaseKey||'')}"></div>`,
+    onSubmit(f){
+      const url=cloudUrl(fval(f,'url')),key=fval(f,'key').trim();
+      if(!/^https:\/\/[^\s/]+\.[^\s/]+$/.test(url)){toast('The URL should look like https://xxxx.supabase.co');return}
+      if(key.length<20||/\s/.test(key)){toast('That key looks incomplete. Copy the whole publishable key.');return}
+      try{localStorage.setItem('fern_cfg',JSON.stringify({supabaseUrl:url,supabaseKey:key}))}catch(e){toast('Could not save on this device.');return}
+      closeSheet();toast('Saved. Reloading…');setTimeout(()=>location.reload(),600);
+    }});
+}
 function openSignOutSheet(){
   openSheet({title:'Sign out?',noFooter:true,html:`<p style="margin:0">Your data stays safe in your account. Signing out also removes it from this device, so the next person using it will not see it.</p><div class="btnrow"><button type="button" class="btn" data-act="sheet-close">Cancel</button><button type="button" class="btn danger" data-act="cloud-signout-confirm">Sign out</button></div>`});
 }
@@ -1775,7 +1808,9 @@ async function cloudSignOut(){
   S=DEF();await store.save(JSON.parse(JSON.stringify(S)));ui.tab='today';closeSheet();render(true);toast('Signed out.');
 }
 const cloudAccountHtml=()=>{
-  if(typeof CLOUD==='undefined'||!cloudConfigured()||typeof claude!=='undefined'&&SYNC.col&&!CLOUD.user)return '';
+  if(typeof CLOUD==='undefined')return '';
+  if(!cloudConfigured()){return typeof claude!=='undefined'&&SYNC.col?'':`<div class="btnrow"><button class="btn primary" data-act="cloud-setup">Connect sync</button></div>`}
+  if(typeof claude!=='undefined'&&SYNC.col&&!CLOUD.user)return '';
   return CLOUD.user?`<p class="muted" style="margin:8px 0 0">Signed in as <b>${esc(CLOUD.user.email||'')}</b></p><div class="btnrow"><button class="btn" data-act="cloud-signout">Sign out</button></div>`:`<div class="btnrow"><button class="btn primary" data-act="cloud-signin">Sign in or create account</button></div>`;
 };
 
@@ -2478,10 +2513,12 @@ const ACT={
   'hide-welcome':()=>{ui.hideWelcome=true;render()},
   sample:()=>{if(hasData()&&!S.sample){toast('Sample data only loads into an empty app.');return}loadSample();ui.date=today();render(true);toast('Sample data loaded.')},
   'cloud-signin':()=>openAccountSheet(),
+  'cloud-setup':()=>openSetupSheet(),
   'cloud-signout':()=>openSignOutSheet(),
   'cloud-signout-confirm':()=>cloudSignOut(),
   'push-on':()=>pushEnable(),'push-off':()=>pushDisable(),'push-test':()=>pushTest(),
-  'sync-now':()=>{if(SYNC.col)syncPush();else syncStatus()},
+  'sync-now':()=>{if(typeof CLOUD!=='undefined'&&CLOUD.user&&CLOUD.sb&&SYNC.state!=='ok'){syncStart(cloudCollection(CLOUD.sb),CLOUD.user.id)}else if(SYNC.col)syncPush();else syncStatus();toast('Syncing…')},
+  'goto-account':()=>{ui.tab='more';ui.moreSeg='settings';render(true);setTimeout(()=>{const e=document.getElementById('sync-status');if(e)e.scrollIntoView({block:'center'})},50)},
   'clear-all':()=>openSheet({title:'Delete everything?',noFooter:true,html:`<p style="margin:0">This removes all entries, photos, notes and settings from this device and from your synced copy.</p><div class="btnrow"><button type="button" class="btn" data-act="sheet-close">Cancel</button><button type="button" class="btn danger" data-act="clear-confirm">Delete everything</button></div>`}),
   'clear-confirm':()=>{const prev=S;S=DEF();ui.hideWelcome=false;save();syncReplace();closeSheet();render(true);toast('Everything deleted',{action:'Undo',fn:()=>{S=prev;save();syncReplace();render()}})},
   'day-mood':t=>{const v=+t.dataset.v,c=getDay(ui.date).mood;patchDay(ui.date,{mood:c===v?null:v});render()},
