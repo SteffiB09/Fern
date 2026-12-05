@@ -417,7 +417,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="05Dec-1255";
+const BUILD="05Dec-1301";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -2024,7 +2024,7 @@ async function pushTest(){
       throw new Error(m||'function error');
     }
     if(data&&data.sent){toast('Test sent. It should arrive in a moment.');return}
-    if(data&&data.devices===0){toast('This account has no registered device. Turn alerts off, then on again.',{sticky:true});return}
+    if(data&&data.devices===0){toast('No registered device found (server sees '+(data.adminDevices||0)+', your login sees '+(data.userDevices||0)+')'+((data.problems&&data.problems[0])?'. '+data.problems[0]:'')+'.',{sticky:true});return}
     const pr=(data&&data.problems&&data.problems[0])||'unknown reason';
     toast('The phone service refused the alert: '+pr,{sticky:true});
   }catch(e){toast('Could not send a test: '+((e&&e.message)||'check the Edge Function is deployed')+'.',{sticky:true})}
