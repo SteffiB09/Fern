@@ -229,6 +229,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .cal .ovday{box-shadow:inset 0 0 0 2px var(--ph-o)}
 .cal .today{outline:2px solid var(--ink);outline-offset:1px}
 .cal .md{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.cal .sx{position:absolute;left:6px;top:6px;width:5px;height:5px;border-radius:2px;background:var(--ph-o);opacity:.9}
 .cal .mk{position:absolute;right:6px;top:6px;width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.7}
 .ph-menstrual{background:var(--ph-m)}.ph-follicular{background:var(--ph-f)}.ph-ovulation{background:var(--ph-o)}.ph-luteal{background:var(--ph-l)}.ph-late{background:var(--bad)}
 .pill-phase{display:inline-flex;align-items:center;gap:6px;font-weight:700}
@@ -417,7 +418,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="05Dec-1715";
+const BUILD="06Dec-0818";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -447,7 +448,7 @@ const toNum=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x
 /* ================= state ================= */
 const DEF=()=>({v:1,sample:false,
   settings:{units:{w:'kg',m:'cm'},goals:{kcal:2000,protein:110,carb:220,fat:65,water:2000,steps:8000},cycle:{len:28,period:5},weightMode:'weighins',track:{cycle:true,rag:true,water:true,steps:true,mood:true,symptoms:true,exercise:true,body:true},startWeight:null,goalWeight:null,rag:{g:1500,a:1800,r:2100,lg:'1 kg loss per week',la:'0.5 kg loss per week',lr:'Maintenance'},symptoms:null},
-  days:{},meals:[],saved:[],recipes:[],exercise:[],lifts:[],plans:[],injuries:[],pain:[],periods:[],weights:[],deltas:[],measures:[],photos:[],notes:[],reminders:[],meds:[],medlog:[],active:null,sync:{h:{},t:{},o:{}}});
+  days:{},meals:[],saved:[],recipes:[],exercise:[],lifts:[],plans:[],injuries:[],pain:[],periods:[],weights:[],deltas:[],measures:[],photos:[],notes:[],reminders:[],meds:[],medlog:[],sexlog:[],contra:[],active:null,sync:{h:{},t:{},o:{}}});
 let S=DEF();
 const ui={tab:'today',date:today(),foodSeg:'cal',bodySeg:'weight',moreSeg:null,calMonth:today().slice(0,7),sumRange:'week',homeSeg:'today',sumDate:today(),compare:false,cmp:[],noteQ:'',saveError:false,exSeg:'sessions',liftName:null};
 const getDay=d=>S.days[d]||{};
@@ -1067,12 +1068,13 @@ function viewCycle(){
     }
     if(ds===t)cls+=' today';
     const desc=fmtD(ds,{weekday:'long',day:'numeric',month:'long'})+(inf?', '+PH[inf.phase].name+(inf.pred?' predicted':''):'')+(dy.mood?', mood '+MOODS[dy.mood-1]:'');
-    cells+=`<button class="${cls}" data-act="day-sheet" data-d="${ds}" aria-label="${esc(desc)}">${i}${dy.mood?`<span class="md" style="background:var(--m${dy.mood})"></span>`:''}${(dy.symptoms&&dy.symptoms.length)||dy.flow||dy.cnote?'<span class="mk"></span>':''}</button>`;
+    cells+=`<button class="${cls}" data-act="day-sheet" data-d="${ds}" aria-label="${esc(desc)}">${i}${dy.mood?`<span class="md" style="background:var(--m${dy.mood})"></span>`:''}${(dy.symptoms&&dy.symptoms.length)||dy.flow||dy.cnote?'<span class="mk"></span>':''}${sexOn()&&sexOnDay(ds)?'<span class="sx" title="Logged"></span>':''}</button>`;
   }
   h+=`<section class="card"><div class="card-h"><button class="icon-btn" data-act="cal-shift" data-n="-1" aria-label="Previous month">${ic('left')}</button><h3>${parse(first).toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h3><button class="icon-btn" data-act="cal-shift" data-n="1" aria-label="Next month">${ic('right')}</button></div><div class="cal">${cells}</div>
     <div class="legend"><span><i class="sw" style="background:var(--ph-m)"></i>Period</span><span><i class="sw" style="border:1.5px dashed var(--ph-m)"></i>Predicted</span><span><i class="sw" style="background:color-mix(in srgb,var(--ph-o) 35%,var(--surface))"></i>Fertile window</span><span><i class="sw" style="box-shadow:inset 0 0 0 2px var(--ph-o)"></i>Ovulation (est.)</span><span><i class="dot" style="background:var(--m4)"></i>Mood logged</span></div></section>`;
   const ps=[...S.periods].sort((a,b)=>a.start<b.start?1:-1).slice(0,8);
   h+=`<div class="btnrow"><button class="btn" data-act="period-add-past">${ic('plus')} Add a past period</button></div>`;
+  h+=contraCard()+sexCard();
   if(ps.length){
     const all=[...S.periods].sort((a,b)=>a.start<b.start?-1:1);
     h+=card('Recent periods',`<div class="list">${ps.map(p=>{
@@ -1408,7 +1410,7 @@ function moveRecovery(){
 
 
 /* ================= EXPORT SUMMARY ================= */
-const EXP_SECTIONS=[['diet','Calories and Diet RAG'],['macros','Macros'],['meals','Meals eaten, item by item'],['water','Water'],['steps','Steps'],['exercise','Exercise sessions'],['lifts','Strength lifts'],['pain','Pain and injuries'],['mood','Mood'],['symptoms','Symptoms'],['weight','Weight and measurements'],['cycle','Cycle'],['meds','Medication taken'],['notes','Notes']];
+const EXP_SECTIONS=[['diet','Calories and Diet RAG'],['macros','Macros'],['meals','Meals eaten, item by item'],['water','Water'],['steps','Steps'],['exercise','Exercise sessions'],['lifts','Strength lifts'],['pain','Pain and injuries'],['mood','Mood'],['symptoms','Symptoms'],['weight','Weight and measurements'],['cycle','Cycle'],['meds','Medication taken'],['sex','Sex and protection'],['contra','Contraception'],['notes','Notes']];
 const csvCell=v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function expDay(d,sel,ctx){
   const dy=getDay(d),ms=(ctx.meals[d]||[]).slice().sort((a,b)=>(a.time||'')<(b.time||'')?-1:1),ex=ctx.ex[d]||[],lf=ctx.lifts[d]||[],G=S.settings.units;
@@ -1431,10 +1433,11 @@ function expDay(d,sel,ctx){
   }
   if(sel.cycle){const i=phaseFor(d);add('Cycle phase',i?PH[i.phase].name+(i.pred?' (predicted)':''):'');add('Flow',dy.flow||'')}
   if(sel.meds)add('Medication',(ctx.meds[d]||[]).slice().sort(byTime).map(l=>`${l.time||''} ${l.name}${l.dose?' '+l.dose:''}${l.mealId?' (in food)':''}`.trim()).join('; '));
+  if(sel.sex)add('Sex',(ctx.sex[d]||[]).map(l=>'Protection: '+protTxt(l)).join('; '));
   if(sel.notes){add('Day note',dy.diaryNote||'');add('Notes',S.notes.filter(n=>n.date===d).map(n=>(n.title?n.title+': ':'')+(n.body||'')).join(' | '))}
   return o;
 }
-function expCtx(){return {meals:group(S.meals,'date'),ex:group(S.exercise,'date'),lifts:group(S.lifts,'date'),pain:painEntries(),meds:group(S.medlog,'date')}}
+function expCtx(){return {meals:group(S.meals,'date'),ex:group(S.exercise,'date'),lifts:group(S.lifts,'date'),pain:painEntries(),meds:group(S.medlog,'date'),sex:group(S.sexlog,'date')}}
 function expDaysWithData(range,anchor,sel){
   const {dates}=rangeInfo(range,anchor),ctx=expCtx();
   return dates.filter(d=>expDay(d,sel,ctx).some(x=>x[1]!==''&&x[1]!=null)).length;
@@ -1470,6 +1473,8 @@ function buildExport(range,anchor,sel,fmt){
   }
   if(sel.cycle){const ps=S.periods.filter(p=>p.start>=from&&p.start<=to);L.push('## Cycle',`- Periods started: ${ps.length}${ps.length?' ('+ps.map(p=>p.start).join(', ')+')':''}`,`- Average cycle ${CM.avgLen} days`,'')}
   if(sel.meds){const ml=S.medlog.filter(x=>x.date>=from&&x.date<=to),c={};ml.forEach(x=>(c[x.name]=c[x.name]||[]).push(x));L.push('## Medication taken');if(!ml.length)L.push('- None logged');Object.keys(c).forEach(k=>L.push(`- ${k}: ${c[k].length} dose${c[k].length===1?'':'s'}`));L.push('');}
+  if(sel.sex){const sl=S.sexlog.filter(x=>x.date>=from&&x.date<=to);L.push('## Sex and protection');if(!sl.length)L.push('- None logged');sl.sort((a,b)=>a.date<b.date?-1:1).forEach(l=>L.push(`- ${l.date}: protection ${protTxt(l)}`));L.push('');}
+  if(sel.contra){L.push('## Contraception');if(!S.contra.length)L.push('- None logged');S.contra.forEach(m=>L.push(`- ${m.method}${m.type?' ('+m.type+')':''}: from ${m.start}${m.end?' to '+m.end:' (current)'}${m.due?', due '+m.due:''}`));L.push('');}
   if(sel.notes){const nt=S.notes.filter(n=>n.date>=from&&n.date<=to);L.push('## Notes');if(!nt.length&&!days.some(x=>x.diaryNote))L.push('- None');nt.forEach(n=>L.push(`- ${n.date} ${n.title||''}: ${n.body||''}`));dates.forEach(d=>{const x=getDay(d).diaryNote;if(x)L.push(`- ${d} day note: ${x}`)});L.push('')}
   if(range==='year'){
     L.push('## Month by month','');
@@ -1492,7 +1497,7 @@ function buildExport(range,anchor,sel,fmt){
   return L.join('\n');
 }
 function openExportSheet(){
-  const sel=ui.expSel||(ui.expSel=Object.fromEntries(EXP_SECTIONS.map(([k])=>[k,!['meals'].includes(k)])));
+  const sel=ui.expSel||(ui.expSel=Object.fromEntries(EXP_SECTIONS.map(([k])=>[k,!['meals','sex','contra'].includes(k)])));
   const rng=ui.expRange||(ui.expRange=ui.sumRange);
   const drawLabel=root=>{
     const r=($('input[name=erange]:checked',root)||{}).value||rng,s={};EXP_SECTIONS.forEach(([k])=>s[k]=false);[...root.querySelectorAll('input[name=esec]:checked')].forEach(i=>s[i.value]=true);
@@ -1655,6 +1660,87 @@ function openCopyPrevSheet(type){
       save();closeSheet();render();
       toast('Copied '+made.length+' item'+(made.length===1?'':'s'),{action:'Undo',fn:()=>{S.meals=S.meals.filter(x=>!made.includes(x.id));S.medlog=S.medlog.filter(x=>!made.includes(x.mealId));save();render()}});
     }});
+}
+
+/* ================= sex tracker (Cycle tab) ================= */
+const PROTECTION=['None','Condom','Withdrawal','Other'];
+const CONTRA=['Pill','IUD','Implant','Injection','Other'];
+const CONTRA_DUE={IUD:'Replace by',Implant:'Replace by',Injection:'Next due',Other:'Review by'};
+const sexOn=()=>T('cycle')&&T('sex');
+const sexOnDay=d=>S.sexlog.some(x=>x.date===d);
+const protTxt=l=>(l.protection&&l.protection.length)?l.protection.join(', '):'Not recorded';
+function sexCard(){
+  if(!sexOn())return '';
+  const list=[...S.sexlog].sort((a,b)=>(a.date+(a.time||''))<(b.date+(b.time||''))?1:-1).slice(0,8);
+  return card('Sex',list.length?`<div class="list">${list.map(l=>`<button class="item" data-act="edit-sex" data-id="${l.id}"><span class="dot" style="background:var(--ph-o)"></span><span class="item-main"><b>${fmtD(l.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}${l.time?' · '+esc(l.time):''}</b><small>Protection: ${esc(protTxt(l))}${l.note?' · '+esc(l.note):''}</small></span></button>`).join('')}</div>`:`<div class="empty">Nothing logged yet. Entries are private to you.</div>`,'')
+    +`<div class="btnrow"><button class="btn" data-act="add-sex">${ic('plus')} Log sex</button></div>`;
+}
+function openSexSheet(id,date){
+  const l=id?S.sexlog.find(x=>x.id===id):null,act=contraActive();
+  const v=l||{date:date||ui.date||today(),time:'',protection:act.map(m=>m.method),note:''};
+  const protList=[...new Set([...PROTECTION.slice(0,3),...act.map(m=>m.method),...(v.protection||[]),'Other'])];
+  openSheet({title:l?'Edit entry':'Log sex',
+    html:`<div class="fields"><div class="field"><label for="sx-d">Day</label><input id="sx-d" name="date" type="date" value="${v.date}"></div><div class="field"><label for="sx-t">Time (optional)</label><input id="sx-t" name="time" type="time" value="${esc(v.time||'')}"></div></div>
+    <div class="field"><span class="lbl">Protection used, if any</span>${checks('prot',protList,v.protection)}<small>${act.length?'Your ongoing contraception is ticked for you. ':''}Pick everything that applies, or None.</small></div>
+    <div class="field"><label for="sx-n">Note</label><input id="sx-n" name="note" type="text" value="${esc(v.note||'')}" placeholder="Optional"></div>`,
+    onOpen(root){
+      const boxes=[...root.querySelectorAll('input[name=prot]')],none=boxes.find(b=>b.value==='None');
+      boxes.forEach(b=>b.addEventListener('change',()=>{if(!b.checked)return;if(b===none)boxes.forEach(o=>{if(o!==none)o.checked=false});else if(none)none.checked=false}));
+    },
+    onDelete:l?()=>removeItem('sexlog',id,'Entry'):null,
+    onSubmit(f){
+      const rec={id:l?l.id:uid(),date:fval(f,'date')||v.date,time:fval(f,'time'),protection:fchecked(f,'prot'),note:fval(f,'note').trim()};
+      if(l)Object.assign(l,rec);else S.sexlog.push(rec);
+      save();closeSheet();render();
+    }});
+}
+
+/* ----- contraception (long term methods) ----- */
+const contraOn=()=>T('cycle')&&T('contra');
+const contraActive=()=>contraOn()?S.contra.filter(m=>!m.end):[];
+const dueLeft=m=>m.due?diffDays(m.due,today()):null;
+function contraRow(m){
+  const dl=dueLeft(m),lab=CONTRA_DUE[m.method]||'Due';
+  const dueTxt=m.end?'':m.due?` · ${lab.toLowerCase()} ${fmtD(m.due,{day:'numeric',month:'short',year:'numeric'})}${dl<0?` (${-dl} day${dl===-1?'':'s'} overdue)`:dl<=30?` (in ${dl} day${dl===1?'':'s'})`:''}`:'';
+  const warn=!m.end&&m.due&&dl<=14;
+  return `<button class="item" data-act="edit-contra" data-id="${m.id}"><span class="dot" style="background:${m.end?'var(--line)':warn?'#d0533f':'var(--ph-f)'}"></span><span class="item-main"><b>${esc(m.method)}${m.type?' · '+esc(m.type):''}${m.end?' <small>(ended)</small>':''}</b><small>${m.method==='Injection'?'Last given':'Since'} ${fmtD(m.start,{day:'numeric',month:'short',year:'numeric'})}${m.end?', ended '+fmtD(m.end,{day:'numeric',month:'short',year:'numeric'}):''}${dueTxt}${m.note?' · '+esc(m.note):''}</small></span></button>`;
+}
+function contraCard(){
+  if(!contraOn())return '';
+  const act=S.contra.filter(m=>!m.end).sort((a,b)=>a.start<b.start?1:-1),past=S.contra.filter(m=>m.end).sort((a,b)=>a.end<b.end?1:-1).slice(0,3);
+  const inj=act.find(m=>m.method==='Injection');
+  return card('Contraception',(act.length||past.length)?`<div class="list">${act.map(contraRow).join('')}${past.map(contraRow).join('')}</div>`:`<div class="empty">Track long term methods like the pill, IUD, implant or injection. They are ticked for you when you log sex.</div>`,'')
+    +`<div class="btnrow"><button class="btn" data-act="add-contra">${ic('plus')} Add contraception</button>${inj?'<button class="btn" data-act="contra-inj">Injection given today</button>':''}</div>`;
+}
+function openContraSheet(id){
+  const m=id?S.contra.find(x=>x.id===id):null,v=m||{method:'Pill',type:'',start:today(),due:'',end:'',note:''};
+  openSheet({title:m?'Edit contraception':'Add contraception',
+    html:`<div class="field"><span class="lbl">Method</span>${radios('method',CONTRA,v.method)}</div>
+    <div class="field"><label for="ct-t">Type or brand</label><input id="ct-t" name="type" type="text" value="${esc(v.type||'')}" placeholder="Optional, e.g. hormonal or copper"></div>
+    <div class="fields"><div class="field"><label for="ct-s" id="ct-sl">Started</label><input id="ct-s" name="start" type="date" value="${v.start}"></div><div class="field" id="ct-df"><label for="ct-d" id="ct-dl">Replace by</label><input id="ct-d" name="due" type="date" value="${v.due||''}"></div></div>
+    <div class="field"><label for="ct-e">Stopped (leave empty if still using)</label><input id="ct-e" name="end" type="date" value="${v.end||''}"></div>
+    <div class="field"><label for="ct-n">Note</label><input id="ct-n" name="note" type="text" value="${esc(v.note||'')}" placeholder="Optional"></div>`,
+    onOpen(root){
+      const upd=()=>{const r=root.querySelector('input[name=method]:checked'),me=r?r.value:'Pill';
+        root.querySelector('#ct-df').hidden=me==='Pill';root.querySelector('#ct-dl').textContent=CONTRA_DUE[me]||'Replace by';root.querySelector('#ct-sl').textContent=me==='Injection'?'Last given':'Started'};
+      root.querySelectorAll('input[name=method]').forEach(r=>r.addEventListener('change',upd));upd();
+      const st=root.querySelector('#ct-s'),du=root.querySelector('#ct-d');
+      st.addEventListener('change',()=>{const r=root.querySelector('input[name=method]:checked');if(r&&r.value==='Injection'&&!du.value&&st.value)du.value=addDays(st.value,84)});
+    },
+    onDelete:m?()=>removeItem('contra',id,'Contraception'):null,
+    onSubmit(f){
+      const me=(f.querySelector('input[name=method]:checked')||{}).value||'Pill';
+      let due=me==='Pill'?'':fval(f,'due'),start=fval(f,'start')||today();
+      if(me==='Injection'&&!due)due=addDays(start,84);
+      const rec={id:m?m.id:uid(),method:me,type:fval(f,'type').trim(),start,due,end:fval(f,'end'),note:fval(f,'note').trim()};
+      if(m)Object.assign(m,rec);else S.contra.push(rec);
+      save();closeSheet();render();
+    }});
+}
+function contraInjectionToday(){
+  const m=S.contra.find(x=>!x.end&&x.method==='Injection');if(!m)return;
+  const old={start:m.start,due:m.due};m.start=today();m.due=addDays(m.start,84);save();render();
+  toast('Injection logged. Next due '+fmtD(m.due,{day:'numeric',month:'short'})+'.',{action:'Undo',fn:()=>{m.start=old.start;m.due=old.due;save();render()}});
 }
 
 /* ================= cross-device sync (Claude artifact db, private per person) ================= */
@@ -2057,7 +2143,7 @@ function openTimerSheet(){
     <small>The timer keeps your screen awake and plays a short chime when it ends, asking your music to dip rather than stop. Phones decide how other audio is handled, so on some devices music may pause briefly. Keep Fern open while it runs.</small>`});
 }
 const trackCard=()=>{
-  const L=[['cycle','Period and cycle','Cycle tab, predictions and calendar'],['rag','Diet colours (red, amber, green)','Off: just calories against one daily goal'],['water','Water',''],['steps','Steps',''],['mood','Mood',''],['symptoms','Symptoms',''],['meds','Medication','Meds tab, doses and food diary'],['exercise','Exercise and strength','Exercise tab, workouts and timer'],['body','Body','Weight, photos and measurements']];
+  const L=[['cycle','Period and cycle','Cycle tab, predictions and calendar'],['rag','Diet colours (red, amber, green)','Off: just calories against one daily goal'],['water','Water',''],['steps','Steps',''],['mood','Mood',''],['symptoms','Symptoms',''],['contra','Contraception','Long term methods in the Cycle tab'],['sex','Sex tracker','Private log in the Cycle tab'],['meds','Medication','Meds tab, doses and food diary'],['exercise','Exercise and strength','Exercise tab, workouts and timer'],['body','Body','Weight, photos and measurements']];
   return `<section class="card"><h3>What you track</h3><p class="muted" style="margin:0">Turn off anything you do not want to see. Your entries are kept, and come back if you turn it on again. Calories and food are always on.</p><div class="list">${L.map(([k,l,s])=>`<button type="button" class="item" role="switch" aria-checked="${T(k)}" data-act="track-toggle" data-k="${k}"><span class="item-main"><b>${l}</b>${s?`<small>${s}</small>`:''}</span><span class="switch ${T(k)?'on':''}" aria-hidden="true"></span></button>`).join('')}</div></section>`;
 };
 setInterval(()=>document.querySelectorAll('[data-clock]').forEach(e=>{e.textContent=fmtClock(Date.now()-(+e.dataset.clock))}),1000);
@@ -2756,6 +2842,11 @@ const ACT={
   'saved-del':t=>{const i=S.saved.findIndex(x=>x.id===t.dataset.id);if(i<0)return;const it=S.saved[i];S.saved.splice(i,1);save();openSavedSheet();toast('Removed from saved meals',{action:'Undo',fn:()=>{S.saved.splice(Math.min(i,S.saved.length),0,it);save();openSavedSheet()}})},
   'add-ex':()=>openExSheet(),
   'copy-prev':t=>openCopyPrevSheet(t&&t.dataset?t.dataset.type:null),
+  'add-contra':()=>openContraSheet(),
+  'edit-contra':t=>openContraSheet(t.dataset.id),
+  'contra-inj':()=>contraInjectionToday(),
+  'add-sex':()=>openSexSheet(),
+  'edit-sex':t=>openSexSheet(t.dataset.id),
   'add-med':()=>openMedSheet(),
   'edit-med':t=>openMedSheet(t.dataset.id),
   'add-dose':t=>openDoseSheet(null,t&&t.dataset?t.dataset.med:null),
