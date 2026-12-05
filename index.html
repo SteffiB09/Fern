@@ -417,7 +417,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="05Dec-1241";
+const BUILD="05Dec-1249";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -2025,7 +2025,6 @@ async function pushTest(){
     const pr=(data&&data.problems&&data.problems[0])||'unknown reason';
     toast('The phone service refused the alert: '+pr,{sticky:true});
   }catch(e){toast('Could not send a test: '+((e&&e.message)||'check the Edge Function is deployed')+'.',{sticky:true})}
-}
 }
 function pushCard(){
   if(typeof CLOUD==='undefined'||!cloudConfigured())return '';
