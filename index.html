@@ -417,7 +417,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="05Dec-1301";
+const BUILD="05Dec-1715";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -447,7 +447,7 @@ const toNum=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x
 /* ================= state ================= */
 const DEF=()=>({v:1,sample:false,
   settings:{units:{w:'kg',m:'cm'},goals:{kcal:2000,protein:110,carb:220,fat:65,water:2000,steps:8000},cycle:{len:28,period:5},weightMode:'weighins',track:{cycle:true,rag:true,water:true,steps:true,mood:true,symptoms:true,exercise:true,body:true},startWeight:null,goalWeight:null,rag:{g:1500,a:1800,r:2100,lg:'1 kg loss per week',la:'0.5 kg loss per week',lr:'Maintenance'},symptoms:null},
-  days:{},meals:[],saved:[],recipes:[],exercise:[],lifts:[],plans:[],injuries:[],pain:[],periods:[],weights:[],deltas:[],measures:[],photos:[],notes:[],reminders:[],active:null,sync:{h:{},t:{},o:{}}});
+  days:{},meals:[],saved:[],recipes:[],exercise:[],lifts:[],plans:[],injuries:[],pain:[],periods:[],weights:[],deltas:[],measures:[],photos:[],notes:[],reminders:[],meds:[],medlog:[],active:null,sync:{h:{},t:{},o:{}}});
 let S=DEF();
 const ui={tab:'today',date:today(),foodSeg:'cal',bodySeg:'weight',moreSeg:null,calMonth:today().slice(0,7),sumRange:'week',homeSeg:'today',sumDate:today(),compare:false,cmp:[],noteQ:'',saveError:false,exSeg:'sessions',liftName:null};
 const getDay=d=>S.days[d]||{};
@@ -516,6 +516,7 @@ const IC={
   x:'<path d="M6 6l12 12M18 6L6 18"/>',plus:'<path d="M12 5v14M5 12h14"/>',
   camera:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  meds:'<path d="M10.5 20.5a4.95 4.95 0 0 1-7-7l10-10a4.95 4.95 0 0 1 7 7z"/><path d="M8.5 8.5l7 7"/>',
   bell:'<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>',
   note:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
@@ -887,7 +888,7 @@ function findFoods(q){
 }
 
 /* ================= shared view helpers ================= */
-const MEALTYPES=['Breakfast','Lunch','Dinner','Snack'];
+const MEALTYPES=['Breakfast','Lunch','Dinner','Snack','Drinks'];
 const DEFSYM=['Fine','Bloated','Acid reflux','Cramps','Gas','Nausea','Constipation','Loose stools','Heavy'];
 const symptomList=()=>Array.isArray(S.settings.symptoms)&&S.settings.symptoms.length?S.settings.symptoms:DEFSYM;
 const SYMPTOMS=['Cramps','Headache','Bloating','Fatigue','Cravings','Acne','Tender breasts','Backache','Nausea'];
@@ -998,7 +999,7 @@ function viewFood(){
 function macroCell(l,v,g){return `<div class="field"><div class="row" style="justify-content:space-between"><small>${l}</small><small>${n0(v)} / ${n0(g)} g</small></div>${bar(g?v/g*100:0)}</div>`}
 function mealRow(m){
   const img=safeImg(m.photo);
-  return `<button class="item" data-act="edit-meal" data-id="${m.id}">${img?`<img class="thumb" src="${img}" alt="Photo of ${esc(m.name)}">`:`<span class="thumb">${ic('food')}</span>`}<span class="item-main"><b>${esc(m.name)}</b><small>${m.meal&&m.meal!==m.name?'From '+esc(m.meal)+' · ':''}${m.qty?esc(m.qty)+' · ':''}${m.ing?esc(m.ing.length>48?m.ing.slice(0,46)+'…':m.ing)+' · ':''}${esc(m.time||'')} · P ${n0(m.p)} · C ${n0(m.c)} · F ${n0(m.f)}</small></span><span class="item-end"><b>${n0(m.kcal)}</b><small>kcal</small></span></button>`;
+  return `<button class="item" data-act="edit-meal" data-id="${m.id}">${img?`<img class="thumb" src="${img}" alt="Photo of ${esc(m.name)}">`:`<span class="thumb">${ic('food')}</span>`}<span class="item-main"><b>${esc(m.name)}</b><small>${m.meal&&m.meal!==m.name?'From '+esc(m.meal)+' · ':''}${m.qty?esc(m.qty)+' · ':''}${m.ing?esc(m.ing.length>48?m.ing.slice(0,46)+'…':m.ing)+' · ':''}${esc(m.time||'')} · P ${n0(m.p)} · C ${n0(m.c)} · F ${n0(m.f)}${T('meds')&&medsFor(m.id).length?' · '+esc(medsFor(m.id).map(medTxt).join(', ')):''}</small></span><span class="item-end"><b>${n0(m.kcal)}</b><small>kcal</small></span></button>`;
 }
 function foodCal(){
   const d=ui.date;
@@ -1012,29 +1013,31 @@ function foodCal(){
   const by=group(meals,'type');
   MEALTYPES.forEach(t=>{
     const items=by[t]||[];
-    h+=`<section class="card ${{Breakfast:'tint-peach',Lunch:'tint-mint',Dinner:'tint-lilac',Snack:'tint-pink'}[t]}"><div class="card-h"><h3>${t}</h3><span class="row">${items.length>1?`<button class="link" data-act="save-group" data-type="${t}">Save as meal</button>`:''}<small>${items.length?n0(sum(items,'kcal'))+' kcal':''}</small></span></div>${items.length?`<div class="list">${items.map(mealRow).join('')}</div>`:''}<button class="btn sm" data-act="add-meal" data-type="${t}" style="align-self:flex-start">${ic('plus',16)} Add food</button></section>`;
+    h+=`<section class="card ${{Breakfast:'tint-peach',Lunch:'tint-mint',Dinner:'tint-lilac',Snack:'tint-pink',Drinks:'tint-blue'}[t]}"><div class="card-h"><h3>${t}</h3><span class="row">${S.meals.some(x=>x.date===addDays(d,-1)&&x.type===t)?`<button class="link" data-act="copy-prev" data-type="${t}">Copy yesterday</button>`:''}${items.length>1?`<button class="link" data-act="save-group" data-type="${t}">Save as meal</button>`:''}<small>${items.length?n0(sum(items,'kcal'))+' kcal':''}</small></span></div>${items.length?`<div class="list">${items.map(mealRow).join('')}</div>`:''}<button class="btn sm" data-act="add-meal" data-type="${t}" style="align-self:flex-start">${ic('plus',16)} Add food</button></section>`;
   });
   h+=`<div class="btnrow"><button class="btn primary" data-act="rb-new">${ic('plus')} Build a meal</button><button class="btn" data-act="saved-meals">My meals (${S.recipes.length+S.saved.length})</button></div>`;
   return h;
 }
 function foodDiary(){
   const d=ui.date,day=getDay(d);
-  const items=[...S.meals.filter(m=>m.date===d).map(m=>({k:'m',t:m.time||'00:00',m})),...S.exercise.filter(e=>e.date===d).map(e=>({k:'e',t:e.time||'00:00',e}))].sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
+  const items=[...S.meals.filter(m=>m.date===d).map(m=>({k:'m',t:m.time||'00:00',m})),...S.exercise.filter(e=>e.date===d).map(e=>({k:'e',t:e.time||'00:00',e})),...(T('meds')?S.medlog.filter(x=>x.date===d&&!mealOf(x)).map(x=>({k:'d',t:x.time||'00:00',x})):[])].sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
   let h=(T('mood')?moodCard(d):'')+(T('symptoms')?stomachCard(d):'')+card('Notes about the day',`<div class="field"><label class="sr" for="dnote">Notes about the day</label><textarea id="dnote" placeholder="Energy, sleep, cravings, stress" data-bind="day:diaryNote" data-date="${d}">${esc(day.diaryNote||'')}</textarea></div>`);
-  h+=`<div class="btnrow"><button class="btn primary" data-act="add-meal">${ic('plus')} Add meal</button></div>`;
+  h+=`<div class="btnrow"><button class="btn primary" data-act="add-meal">${ic('plus')} Add meal</button>${T('meds')?`<button class="btn" data-act="add-dose">${ic('meds',16)} Log medication</button>`:''}</div>`;
   let list='',lastMeal=null;
   items.forEach(it=>{
     if(it.k==='m'){
       const m=it.m;
       if(lastMeal&&m.time){const mins=(+m.time.slice(0,2)*60+ +m.time.slice(3))-(+lastMeal.slice(0,2)*60+ +lastMeal.slice(3));if(mins>0)list+=`<div class="gap">${Math.floor(mins/60)}h ${pad(mins%60)}m since previous meal</div>`}
       if(m.time)lastMeal=m.time;
-      list+=`<button class="item" data-act="edit-meal" data-id="${m.id}"><span class="tm">${esc(m.time||'--:--')}</span><span class="item-main"><b>${esc(m.name)} <small>· ${esc(m.type)} · ${n0(m.kcal)} kcal</small></b><span class="chips" style="margin-top:3px">${miniFace(m.mood)}${(m.stomach||[]).map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</span>${m.ing?`<small>${esc(m.ing.length>70?m.ing.slice(0,68)+'…':m.ing)}</small>`:''}${m.stomachNote?`<small>${esc(m.stomachNote)}</small>`:''}${m.note?`<small>${esc(m.note)}</small>`:''}</span></button>`;
+      list+=`<button class="item" data-act="edit-meal" data-id="${m.id}"><span class="tm">${esc(m.time||'--:--')}</span><span class="item-main"><b>${esc(m.name)} <small>· ${esc(m.type)} · ${n0(m.kcal)} kcal</small></b><span class="chips" style="margin-top:3px">${miniFace(m.mood)}${(m.stomach||[]).map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</span>${m.ing?`<small>${esc(m.ing.length>70?m.ing.slice(0,68)+'…':m.ing)}</small>`:''}${T('meds')&&medsFor(m.id).length?`<small>${ic('meds',13)} ${esc(medsFor(m.id).map(medTxt).join(', '))}</small>`:''}${m.stomachNote?`<small>${esc(m.stomachNote)}</small>`:''}${m.note?`<small>${esc(m.note)}</small>`:''}</span></button>`;
+    }else if(it.k==='d'){
+      list+=doseRow(it.x);
     }else{
       const e=it.e;
       list+=`<button class="item" data-act="edit-ex" data-id="${e.id}"><span class="tm">${esc(e.time||'--:--')}</span><span class="item-main"><b>${ic('run',16)} ${esc(e.type)} <small>· ${n0(e.mins)} min${e.level?' · '+esc(e.level):''}</small></b><span class="chips" style="margin-top:3px">${miniFace(e.mood)}</span>${e.note?`<small>${esc(e.note)}</small>`:''}</span></button>`;
     }
   });
-  h+=card('Timeline',list?`<div class="list">${list}</div>`:`<div class="empty">Meals and exercise appear here in time order.</div>`);
+  h+=card('Timeline',list?`<div class="list">${list}</div>`:`<div class="empty">Meals, medication and exercise appear here in time order.</div>`);
   return h;
 }
 
@@ -1405,7 +1408,7 @@ function moveRecovery(){
 
 
 /* ================= EXPORT SUMMARY ================= */
-const EXP_SECTIONS=[['diet','Calories and Diet RAG'],['macros','Macros'],['meals','Meals eaten, item by item'],['water','Water'],['steps','Steps'],['exercise','Exercise sessions'],['lifts','Strength lifts'],['pain','Pain and injuries'],['mood','Mood'],['symptoms','Symptoms'],['weight','Weight and measurements'],['cycle','Cycle'],['notes','Notes']];
+const EXP_SECTIONS=[['diet','Calories and Diet RAG'],['macros','Macros'],['meals','Meals eaten, item by item'],['water','Water'],['steps','Steps'],['exercise','Exercise sessions'],['lifts','Strength lifts'],['pain','Pain and injuries'],['mood','Mood'],['symptoms','Symptoms'],['weight','Weight and measurements'],['cycle','Cycle'],['meds','Medication taken'],['notes','Notes']];
 const csvCell=v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function expDay(d,sel,ctx){
   const dy=getDay(d),ms=(ctx.meals[d]||[]).slice().sort((a,b)=>(a.time||'')<(b.time||'')?-1:1),ex=ctx.ex[d]||[],lf=ctx.lifts[d]||[],G=S.settings.units;
@@ -1427,10 +1430,11 @@ function expDay(d,sel,ctx){
     add('Measurements '+G.m,me.map(m=>MEAS.filter(([k])=>m[k]!=null).map(([k,l])=>l+' '+m[k]).join(', ')).join('; '));
   }
   if(sel.cycle){const i=phaseFor(d);add('Cycle phase',i?PH[i.phase].name+(i.pred?' (predicted)':''):'');add('Flow',dy.flow||'')}
+  if(sel.meds)add('Medication',(ctx.meds[d]||[]).slice().sort(byTime).map(l=>`${l.time||''} ${l.name}${l.dose?' '+l.dose:''}${l.mealId?' (in food)':''}`.trim()).join('; '));
   if(sel.notes){add('Day note',dy.diaryNote||'');add('Notes',S.notes.filter(n=>n.date===d).map(n=>(n.title?n.title+': ':'')+(n.body||'')).join(' | '))}
   return o;
 }
-function expCtx(){return {meals:group(S.meals,'date'),ex:group(S.exercise,'date'),lifts:group(S.lifts,'date'),pain:painEntries()}}
+function expCtx(){return {meals:group(S.meals,'date'),ex:group(S.exercise,'date'),lifts:group(S.lifts,'date'),pain:painEntries(),meds:group(S.medlog,'date')}}
 function expDaysWithData(range,anchor,sel){
   const {dates}=rangeInfo(range,anchor),ctx=expCtx();
   return dates.filter(d=>expDay(d,sel,ctx).some(x=>x[1]!==''&&x[1]!=null)).length;
@@ -1465,6 +1469,7 @@ function buildExport(range,anchor,sel,fmt){
     me.forEach(m=>L.push(`- ${m.date}: ${MEAS.filter(([k])=>m[k]!=null).map(([k,l])=>l+' '+m[k]+' '+U.m).join(', ')}`));L.push('');
   }
   if(sel.cycle){const ps=S.periods.filter(p=>p.start>=from&&p.start<=to);L.push('## Cycle',`- Periods started: ${ps.length}${ps.length?' ('+ps.map(p=>p.start).join(', ')+')':''}`,`- Average cycle ${CM.avgLen} days`,'')}
+  if(sel.meds){const ml=S.medlog.filter(x=>x.date>=from&&x.date<=to),c={};ml.forEach(x=>(c[x.name]=c[x.name]||[]).push(x));L.push('## Medication taken');if(!ml.length)L.push('- None logged');Object.keys(c).forEach(k=>L.push(`- ${k}: ${c[k].length} dose${c[k].length===1?'':'s'}`));L.push('');}
   if(sel.notes){const nt=S.notes.filter(n=>n.date>=from&&n.date<=to);L.push('## Notes');if(!nt.length&&!days.some(x=>x.diaryNote))L.push('- None');nt.forEach(n=>L.push(`- ${n.date} ${n.title||''}: ${n.body||''}`));dates.forEach(d=>{const x=getDay(d).diaryNote;if(x)L.push(`- ${d} day note: ${x}`)});L.push('')}
   if(range==='year'){
     L.push('## Month by month','');
@@ -1513,6 +1518,143 @@ async function deliverFile(name,text,title){
   let dl=null;try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
   if(dl){try{await dl.save({filename:name,data:text});toast('Exported '+name);return}catch(e){if(e&&e.code==='declined')return}}
   openSheet({title:'Export ready',saveLabel:'Close',html:`<p class="muted" style="margin:0">Downloads are not available here. Copy this text, then paste it into a ${name.endsWith('.csv')?'spreadsheet or a .csv file':'document or note'}.</p><textarea id="bk" readonly style="min-height:200px;font-size:12px">${esc(text)}</textarea><button type="button" class="btn" data-act="copy-bk">Copy ${esc(title.toLowerCase())}</button>`,onSubmit(){closeSheet()}});
+}
+
+/* ================= medication ================= */
+const byTime=(a,b)=>(a.time||'')<(b.time||'')?-1:(a.time||'')>(b.time||'')?1:0;
+const medById=id=>S.meds.find(m=>m.id===id);
+const medsFor=mealId=>mealId?S.medlog.filter(x=>x.mealId===mealId):[];
+const medTxt=l=>l.name+(l.dose?' '+l.dose:'');
+const medActive=()=>S.meds.filter(m=>m.active!==false);
+const mealOf=l=>l.mealId?S.meals.find(m=>m.id===l.mealId):null;
+function doseRow(l){
+  const meal=mealOf(l);
+  return `<button class="item" data-act="edit-dose" data-id="${l.id}"><span class="tm">${esc(l.time||'--:--')}</span><span class="item-main"><b>${ic('meds',16)} ${esc(l.name)}${l.dose?' <small>· '+esc(l.dose)+'</small>':''}</b>${meal?`<small>Taken in ${esc(meal.name)}</small>`:''}${l.note?`<small>${esc(l.note)}</small>`:''}</span></button>`;
+}
+function viewMeds(){
+  const d=ui.date,logs=S.medlog.filter(x=>x.date===d).sort(byTime);
+  const act=medActive(),paused=S.meds.filter(m=>m.active===false);
+  const count=id=>logs.filter(x=>x.medId===id).length;
+  const medRow=m=>`<div class="row" style="gap:8px;align-items:center"><button class="item" style="flex:1;min-width:0" data-act="edit-med" data-id="${m.id}"><span class="thumb">${ic('meds')}</span><span class="item-main"><b>${esc(m.name)}</b><small>${esc(m.dose||'No dose set')}${m.mix?' · mixed with food or drinks':''}${count(m.id)?' · taken '+count(m.id)+'x':''}</small></span></button>${m.active===false?'':`<button class="btn sm" style="align-self:center;flex:none" data-act="med-take" data-id="${m.id}" aria-label="Log ${esc(m.name)} now">Take now</button>`}</div>`;
+  return pageHead('Medication','What you take, and when you took it')+weekStrip()
+    +card('Taken',logs.length?`<div class="list">${logs.map(doseRow).join('')}</div>`:`<div class="empty">${S.meds.length?'Nothing logged for this day. Tap Take now next to a medication.':'Add a medication below to start.'}</div>`,'<small>'+(logs.length?logs.length+' dose'+(logs.length===1?'':'s'):'')+'</small>','tint-blue')
+    +card('My medications',act.length?`<div class="stack-list" style="display:grid;gap:8px">${act.map(medRow).join('')}</div>`:`<div class="empty">No medications yet.</div>`)
+    +(paused.length?card('Paused',`<div class="stack-list" style="display:grid;gap:8px">${paused.map(medRow).join('')}</div>`):'')
+    +`<div class="btnrow"><button class="btn primary" data-act="add-med">${ic('plus')} Add medication</button><button class="btn" data-act="add-dose">Log a dose</button></div>`
+    +`<p class="muted" style="margin:0">Doses also show in your food diary. When you add food, you can tick a medication that went into it, like a smoothie.</p>`;
+}
+function openMedSheet(id){
+  const m=id?medById(id):null,v=m||{name:'',dose:'',note:'',mix:false,active:true};
+  openSheet({title:m?'Edit medication':'Add medication',
+    html:`<div class="field"><label for="md-n">Name</label><input id="md-n" name="name" type="text" autocomplete="off" value="${esc(v.name)}" placeholder="e.g. Vitamin D"></div>
+    <div class="field"><label for="md-d">Usual dose</label><input id="md-d" name="dose" type="text" autocomplete="off" value="${esc(v.dose||'')}" placeholder="e.g. 10 mg, 2 tablets, 5 ml"></div>
+    <div class="field"><label for="md-t">Notes</label><input id="md-t" name="note" type="text" value="${esc(v.note||'')}" placeholder="What it is for, instructions (optional)"></div>
+    <label class="opt"><input type="checkbox" name="mix" ${v.mix?'checked':''}><span>Mixed with food or drinks</span></label>
+    ${m?`<label class="opt"><input type="checkbox" name="active" ${v.active!==false?'checked':''}><span>Currently taking</span></label>`:''}`,
+    onDelete:m?()=>removeItem('meds',id,'Medication'):null,
+    onSubmit(f){
+      const name=fval(f,'name').trim();if(!name){toast('Give the medication a name.');return}
+      const rec={id:m?m.id:uid(),name,dose:fval(f,'dose').trim(),note:fval(f,'note').trim(),mix:!!f.elements.mix.checked,active:m?!!f.elements.active.checked:true};
+      if(m)Object.assign(m,rec);else S.meds.push(rec);
+      save();closeSheet();render();
+    }});
+}
+function openDoseSheet(id,presetMed){
+  const l=id?S.medlog.find(x=>x.id===id):null;
+  if(!l&&!S.meds.length){toast('Add a medication first.');openMedSheet();return}
+  const v=l||{date:ui.date,time:nowTime(),medId:presetMed||(medActive()[0]||{}).id||'',name:'',dose:'',note:'',mealId:''};
+  const meds=S.meds.filter(m=>m.active!==false||m.id===v.medId);
+  const mealOpts=date=>{const ms=S.meals.filter(m=>m.date===date).sort(byTime);return `<option value="">Not in food</option>`+ms.map(m=>`<option value="${m.id}" ${m.id===v.mealId?'selected':''}>${esc((m.time?m.time+' ':'')+m.name)}</option>`).join('')};
+  openSheet({title:l?'Edit dose':'Log a dose',
+    html:`<div class="field"><label for="ds-m">Medication</label><select id="ds-m" name="medId">${meds.map(m=>`<option value="${m.id}" ${m.id===v.medId?'selected':''}>${esc(m.name)}</option>`).join('')}<option value="" ${!v.medId?'selected':''}>Other (not in my list)</option></select></div>
+    <div class="field" id="ds-other" ${v.medId?'hidden':''}><label for="ds-on">Name</label><input id="ds-on" name="oname" type="text" value="${esc(v.medId?'':v.name)}"></div>
+    <div class="field"><label for="ds-d">Dose</label><input id="ds-d" name="dose" type="text" autocomplete="off" value="${esc(v.dose||'')}" placeholder="e.g. 10 mg"></div>
+    <div class="fields"><div class="field"><label for="ds-dt">Date</label><input id="ds-dt" name="date" type="date" value="${v.date}"></div><div class="field"><label for="ds-tm">Time taken</label><input id="ds-tm" name="time" type="time" value="${esc(v.time||'')}"></div></div>
+    <div class="field"><label for="ds-ml">Taken with food</label><select id="ds-ml" name="mealId">${mealOpts(v.date)}</select><small>Pick a meal if it was mixed into it, for example a smoothie. It then shows with that meal in the diary.</small></div>
+    <div class="field"><label for="ds-n">Note</label><input id="ds-n" name="note" type="text" value="${esc(v.note||'')}" placeholder="Optional"></div>`,
+    onOpen(root){
+      const med=$('#ds-m',root),dose=$('#ds-d',root),oth=$('#ds-other',root),dt=$('#ds-dt',root),ml=$('#ds-ml',root),tm=$('#ds-tm',root);
+      let last=(medById(v.medId)||{}).dose||'';
+      med.addEventListener('change',()=>{const m=medById(med.value);oth.hidden=!!med.value;if(m&&(!dose.value||dose.value===last))dose.value=m.dose||'';last=m?m.dose||'':''});
+      if(!l&&!dose.value){const m=medById(med.value);if(m){dose.value=m.dose||'';last=dose.value}}
+      dt.addEventListener('change',()=>{ml.innerHTML=mealOpts(dt.value)});
+      ml.addEventListener('change',()=>{const m=S.meals.find(x=>x.id===ml.value);if(m&&m.time)tm.value=m.time});
+    },
+    onDelete:l?()=>removeItem('medlog',id,'Dose'):null,
+    onSubmit(f){
+      const mid=fval(f,'medId'),med=medById(mid),name=med?med.name:fval(f,'oname').trim();
+      if(!name){toast('Choose or type a medication.');return}
+      const rec={id:l?l.id:uid(),date:fval(f,'date')||ui.date,time:fval(f,'time'),medId:mid,name,dose:fval(f,'dose').trim(),note:fval(f,'note').trim(),mealId:fval(f,'mealId')};
+      if(l)Object.assign(l,rec);else S.medlog.push(rec);
+      ui.date=rec.date;save();closeSheet();render();
+    }});
+}
+function medTake(id){
+  const m=medById(id);if(!m)return;
+  const rec={id:uid(),date:ui.date,time:nowTime(),medId:m.id,name:m.name,dose:m.dose||'',note:'',mealId:''};
+  S.medlog.push(rec);save();render();
+  toast(m.name+' logged at '+rec.time,{action:'Undo',fn:()=>{S.medlog=S.medlog.filter(x=>x.id!==rec.id);save();render()}});
+}
+/* medication ticked on the food sheet */
+/* meds set to be added automatically with a type of meal, or with a named meal or food (e.g. Smoothie) */
+const nmz=s=>String(s||'').trim().toLowerCase();
+function autoName(med,r){
+  const ns=(med.autoNames||[]).map(nmz).filter(Boolean),a=nmz(r.name),b=nmz(r.meal);
+  return ns.some(n=>(a&&a.includes(n))||(b&&b.includes(n)));
+}
+/* automatic linking is switched off: medication is only added when ticked on the food sheet or logged in the Meds tab */
+function autoMatch(med,r){return ''}
+function autoMedsFor(r){
+  return medActive().filter(m=>{
+    const k=autoMatch(m,r);if(!k)return false;
+    return !S.medlog.some(x=>{
+      if(x.medId!==m.id||x.date!==r.date||!x.mealId||x.mealId===r.id)return false;
+      const y=S.meals.find(z=>z.id===x.mealId);
+      return y&&(k==='type'?y.type===r.type:autoName(m,y));
+    });
+  });
+}
+function autoMeds(rec){
+  if(!T('meds'))return;
+  autoMedsFor(rec).forEach(med=>S.medlog.push({id:uid(),date:rec.date,time:rec.time,medId:med.id,name:med.name,dose:med.dose||'',note:'',mealId:rec.id}));
+}
+function mealMedsField(mealId,type,date,name){
+  if(!T('meds'))return '';
+  const act=medActive();if(!act.length)return '';
+  const cur=new Set(mealId?medsFor(mealId).map(x=>x.medId):autoMedsFor({type,date,name:name||'',id:''}).map(x=>x.id));
+  const list=[...act].sort((a,b)=>(b.mix?1:0)-(a.mix?1:0));
+  return `<div class="field"><span class="lbl">Medication taken with this</span><div class="opts">${list.map(m=>`<label class="opt"><input type="checkbox" name="meds" value="${m.id}" data-auto="${(m.autoMeds||m.autoMeals||[]).join(',')}" ${cur.has(m.id)?'checked':''}><span>${esc(m.name)}${m.dose?' '+esc(m.dose):''}</span></label>`).join('')}</div>${list.some(m=>(m.autoMeals||[]).length||(m.autoNames||[]).length)?'<small>Medication linked to a meal type is ticked for you. Untick it if you skipped it.</small>':''}</div>`;
+}
+function syncMealMeds(rec,ids){
+  S.medlog=S.medlog.filter(x=>x.mealId!==rec.id||ids.includes(x.medId));
+  ids.forEach(mid=>{
+    const med=medById(mid);if(!med)return;
+    const ex=S.medlog.find(x=>x.mealId===rec.id&&x.medId===mid);
+    if(ex){ex.date=rec.date;ex.time=rec.time}
+    else S.medlog.push({id:uid(),date:rec.date,time:rec.time,medId:mid,name:med.name,dose:med.dose||'',note:'',mealId:rec.id});
+  });
+}
+function refreshAutoMeds(root){
+  const ty=root.querySelector('input[name=type]:checked'),nm=root.querySelector('#m-name'),dt=root.querySelector('#m-date');
+  const ok=new Set(autoMedsFor({type:ty?ty.value:'',date:dt?dt.value:ui.date,name:nm?nm.value:'',id:''}).map(x=>x.id));
+  root.querySelectorAll('input[name=meds]').forEach(i=>{if(!i.dataset.touched)i.checked=ok.has(i.value)});
+}
+/* copy the day before */
+function openCopyPrevSheet(type){
+  const to=ui.date,from=addDays(to,-1),src=S.meals.filter(m=>m.date===from&&(!type||m.type===type)).sort(byTime);
+  if(!src.length){toast('Nothing'+(type?' in '+type.toLowerCase():'')+' was logged on '+fmtD(from)+'.');return}
+  openSheet({title:'Copy '+(type?type.toLowerCase()+' ':'')+'from '+fmtD(from),saveLabel:'Copy to '+(to===today()?'today':fmtD(to)),
+    html:`<p class="muted" style="margin:0">Pick what to copy. Times stay the same, and you can change them afterwards.</p><div class="opts" style="flex-direction:column;align-items:stretch">${src.map(m=>`<label class="opt"><input type="checkbox" name="cp" value="${m.id}" checked><span>${esc((m.time?m.time+' ':'')+m.type+': '+m.name)} · ${n0(m.kcal)} kcal</span></label>`).join('')}</div>`,
+    onSubmit(f){
+      const ids=fchecked(f,'cp');if(!ids.length){toast('Tick at least one item.');return}
+      const made=[];
+      src.filter(m=>ids.includes(m.id)).forEach(m=>{
+        const rec=Object.assign({},m,{id:uid(),date:to,photo:null,mood:null,stomach:[],stomachNote:''});
+        S.meals.push(rec);autoMeds(rec);made.push(rec.id);
+      });
+      save();closeSheet();render();
+      toast('Copied '+made.length+' item'+(made.length===1?'':'s'),{action:'Undo',fn:()=>{S.meals=S.meals.filter(x=>!made.includes(x.id));S.medlog=S.medlog.filter(x=>!made.includes(x.mealId));save();render()}});
+    }});
 }
 
 /* ================= cross-device sync (Claude artifact db, private per person) ================= */
@@ -1915,7 +2057,7 @@ function openTimerSheet(){
     <small>The timer keeps your screen awake and plays a short chime when it ends, asking your music to dip rather than stop. Phones decide how other audio is handled, so on some devices music may pause briefly. Keep Fern open while it runs.</small>`});
 }
 const trackCard=()=>{
-  const L=[['cycle','Period and cycle','Cycle tab, predictions and calendar'],['rag','Diet colours (red, amber, green)','Off: just calories against one daily goal'],['water','Water',''],['steps','Steps',''],['mood','Mood',''],['symptoms','Symptoms',''],['exercise','Exercise and strength','Exercise tab, workouts and timer'],['body','Body','Weight, photos and measurements']];
+  const L=[['cycle','Period and cycle','Cycle tab, predictions and calendar'],['rag','Diet colours (red, amber, green)','Off: just calories against one daily goal'],['water','Water',''],['steps','Steps',''],['mood','Mood',''],['symptoms','Symptoms',''],['meds','Medication','Meds tab, doses and food diary'],['exercise','Exercise and strength','Exercise tab, workouts and timer'],['body','Body','Weight, photos and measurements']];
   return `<section class="card"><h3>What you track</h3><p class="muted" style="margin:0">Turn off anything you do not want to see. Your entries are kept, and come back if you turn it on again. Calories and food are always on.</p><div class="list">${L.map(([k,l,s])=>`<button type="button" class="item" role="switch" aria-checked="${T(k)}" data-act="track-toggle" data-k="${k}"><span class="item-main"><b>${l}</b>${s?`<small>${s}</small>`:''}</span><span class="switch ${T(k)?'on':''}" aria-hidden="true"></span></button>`).join('')}</div></section>`;
 };
 setInterval(()=>document.querySelectorAll('[data-clock]').forEach(e=>{e.textContent=fmtClock(Date.now()-(+e.dataset.clock))}),1000);
@@ -2039,9 +2181,9 @@ function pushCard(){
 }
 
 /* ================= render ================= */
-const VIEWS={today:viewHome,cycle:viewCycle,food:viewFood,move:viewMove,body:viewBody,more:viewMore};
-const TABS=[['today','Home'],['cycle','Cycle'],['food','Food'],['move','Exercise'],['body','Body'],['more','More']];
-const visTabs=()=>TABS.filter(([k])=>k==='cycle'?T('cycle'):k==='move'?T('exercise'):k==='body'?T('body'):true);
+const VIEWS={today:viewHome,cycle:viewCycle,food:viewFood,meds:viewMeds,move:viewMove,body:viewBody,more:viewMore};
+const TABS=[['today','Home'],['cycle','Cycle'],['food','Food'],['meds','Meds'],['move','Exercise'],['body','Body'],['more','More']];
+const visTabs=()=>TABS.filter(([k])=>k==='cycle'?T('cycle'):k==='meds'?T('meds'):k==='move'?T('exercise'):k==='body'?T('body'):true);
 function render(resetScroll){
   CM=cycleModel();
   const v=$('#view'),st=v.scrollTop;
@@ -2081,8 +2223,11 @@ const fchecked=(f,n)=>[...f.querySelectorAll(`input[name="${n}"]:checked`)].map(
 
 function removeItem(key,id,label){
   const arr=S[key],i=arr.findIndex(x=>x.id===id);if(i<0)return;
-  const item=arr[i];arr.splice(i,1);save();closeSheet();render();
-  toast(label+' deleted',{action:'Undo',fn:()=>{arr.splice(Math.min(i,arr.length),0,item);save();render()}});
+  const item=arr[i];arr.splice(i,1);
+  const linked=key==='meals'?S.medlog.filter(x=>x.mealId===id):[];
+  if(linked.length)S.medlog=S.medlog.filter(x=>x.mealId!==id);
+  save();closeSheet();render();
+  toast(label+' deleted',{action:'Undo',fn:()=>{arr.splice(Math.min(i,arr.length),0,item);if(linked.length)S.medlog.push(...linked);save();render()}});
 }
 function patchDay(d,obj){
   const cur=S.days[d]||{};
@@ -2158,6 +2303,7 @@ function openMealSheet(id,presetType){
     <div class="fields"><div class="field"><label for="m-date">Date</label><input id="m-date" name="date" type="date" value="${v.date}"></div><div class="field"><label for="m-time">Time</label><input id="m-time" name="time" type="time" value="${esc(v.time||'')}"></div></div>
     <div class="fields"><div class="field"><label for="m-k">Calories</label><input id="m-k" name="kcal" type="number" inputmode="decimal" min="0" value="${v.kcal}"></div><div class="field"><label for="m-p">Protein g</label><input id="m-p" name="p" type="number" inputmode="decimal" min="0" value="${v.p}"></div><div class="field"><label for="m-c">Carbs g</label><input id="m-c" name="c" type="number" inputmode="decimal" min="0" value="${v.c}"></div><div class="field"><label for="m-f">Fat g</label><input id="m-f" name="f" type="number" inputmode="decimal" min="0" value="${v.f}"></div></div>
     <small>Library values are typical averages. Edit the numbers if your product differs. Leave calories empty to work them out from the macros.</small>
+    ${mealMedsField(m&&m.id,v.type,v.date,v.name)}
     <details class="more" ${hasExtra?'open':''}><summary>Photo, mood, symptoms and notes</summary>
       <div class="field"><span class="lbl">Photo</span><div class="row"><label class="btn" for="m-photo">${ic('camera')} Add or take photo</label><input class="sr" id="m-photo" type="file" accept="image/*"><span id="m-prev" class="row">${prevHtml()}</span></div></div>
       <div class="field"><span class="lbl">Mood after eating</span>${moodRadios('mood',v.mood||0)}</div>
@@ -2169,6 +2315,13 @@ function openMealSheet(id,presetType){
       SH.rmPhoto=()=>{photo='';$('#m-prev',root).innerHTML=''};
       SH.quick=quick;
       attachPicker(root,{recipes:true});
+      if(!m){
+        root.querySelectorAll('input[name=meds]').forEach(i=>i.addEventListener('click',()=>{i.dataset.touched='1'}));
+        root.querySelectorAll('input[name=type]').forEach(r=>r.addEventListener('change',()=>{
+          refreshAutoMeds(root);
+        }));
+        const nmEl=$('#m-name',root);if(nmEl)nmEl.addEventListener('input',()=>refreshAutoMeds(root));
+      }
     },
     onDelete:m?()=>removeItem('meals',id,'Meal'):null,
     onSubmit(f){
@@ -2181,6 +2334,10 @@ function openMealSheet(id,presetType){
       const cf=cfRead(f);
       const rec={id:m?m.id:uid(),name,qty:fval(f,'qty')||(cf?cf.label:''),type:ty?ty.value:guessType(),date:fval(f,'date')||ui.date,time:fval(f,'time'),kcal,p,c,f:fa,photo:photo||null,mood:mo?+mo.value:null,stomach:fchecked(f,'stomach'),stomachNote:fval(f,'stomachNote').trim(),note:fval(f,'note').trim()};
       if(m)Object.assign(m,rec);else S.meals.push(rec);
+      if(f.querySelector('input[name=meds]')){
+        const auto=new Set(m?[]:autoMedsFor(rec).map(x=>x.id));
+        syncMealMeds(rec,[...f.querySelectorAll('input[name=meds]')].filter(i=>m||i.dataset.touched?i.checked:auto.has(i.value)).map(i=>i.value));
+      }
       if(cf)saveCustomFood(name,kcal,p,c,fa,cf,rec.type);
       else if(f.elements.saveMeal&&f.elements.saveMeal.checked){const ex=S.saved.find(s=>s.name.toLowerCase()===name.toLowerCase());const sv={name,kcal,p,c,f:fa,type:rec.type};if(ex)Object.assign(ex,sv);else S.saved.push(Object.assign({id:uid()},sv))}
       ui.date=rec.date;save();closeSheet();render();
@@ -2231,7 +2388,7 @@ function attachPicker(root,opt){
 function logRecipe(r,o){
   o=o||{};const date=o.date||ui.date,type=o.type||r.type||guessType(),time=o.time||nowTime(),n=recPortions(r),r1=x=>Math.round(x*10)/10;
   const kcal=Math.round(sum(r.items,'kcal')/n);
-  S.meals.push({id:uid(),name:r.name,qty:n>1?'1 of '+n+' portions':'',type,date,time,kcal,p:r1(sum(r.items,'p')/n),c:r1(sum(r.items,'c')/n),f:r1(sum(r.items,'f')/n),photo:null,mood:null,stomach:[],stomachNote:'',note:'',meal:r.name,ing:r.items.map(x=>x.name).join(', ')});
+  const rec={id:uid(),name:r.name,qty:n>1?'1 of '+n+' portions':'',type,date,time,kcal,p:r1(sum(r.items,'p')/n),c:r1(sum(r.items,'c')/n),f:r1(sum(r.items,'f')/n),photo:null,mood:null,stomach:[],stomachNote:'',note:'',meal:r.name,ing:r.items.map(x=>x.name).join(', ')};S.meals.push(rec);autoMeds(rec);
   ui.date=date;save();
   return {n:r.items.length,kcal};
 }
@@ -2595,9 +2752,15 @@ const ACT={
   'sym-del':t=>{S.settings.symptoms=symptomList().filter(x=>x!==t.dataset.v);save();openSymptomSheet();render()},
   'habit-grid':t=>{ui.gridHabit=t.dataset.v;render()},
   'saved-meals':()=>openSavedSheet(),
-  'saved-add':t=>{const s=S.saved.find(x=>x.id===t.dataset.id);if(!s)return;S.meals.push({id:uid(),qty:'',name:s.name,type:s.type||guessType(),date:ui.date,time:nowTime(),kcal:s.kcal,p:s.p,c:s.c,f:s.f,photo:null,mood:null,stomach:[],stomachNote:'',note:''});save();closeSheet();render();toast('Added '+s.name)},
+  'saved-add':t=>{const s=S.saved.find(x=>x.id===t.dataset.id);if(!s)return;const rec={id:uid(),qty:'',name:s.name,type:s.type||guessType(),date:ui.date,time:nowTime(),kcal:s.kcal,p:s.p,c:s.c,f:s.f,photo:null,mood:null,stomach:[],stomachNote:'',note:''};S.meals.push(rec);autoMeds(rec);save();closeSheet();render();toast('Added '+s.name)},
   'saved-del':t=>{const i=S.saved.findIndex(x=>x.id===t.dataset.id);if(i<0)return;const it=S.saved[i];S.saved.splice(i,1);save();openSavedSheet();toast('Removed from saved meals',{action:'Undo',fn:()=>{S.saved.splice(Math.min(i,S.saved.length),0,it);save();openSavedSheet()}})},
   'add-ex':()=>openExSheet(),
+  'copy-prev':t=>openCopyPrevSheet(t&&t.dataset?t.dataset.type:null),
+  'add-med':()=>openMedSheet(),
+  'edit-med':t=>openMedSheet(t.dataset.id),
+  'add-dose':t=>openDoseSheet(null,t&&t.dataset?t.dataset.med:null),
+  'edit-dose':t=>openDoseSheet(t.dataset.id),
+  'med-take':t=>medTake(t.dataset.id),
   'edit-ex':t=>openExSheet(t.dataset.id),
   'add-measure':()=>openMeasureSheet(),
   'edit-measure':t=>openMeasureSheet(t.dataset.id),
