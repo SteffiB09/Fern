@@ -408,6 +408,8 @@ input[data-dp]{cursor:pointer}
 @keyframes remIn{from{opacity:0}to{opacity:1}}
 @keyframes remRing{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-14deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-8deg)}}
 
+.copyright{margin:18px 0 6px;text-align:center;font-size:11px;color:var(--muted);opacity:.75}
+
 </style>
 </head>
 <body>
@@ -418,7 +420,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="06Dec-0818";
+const BUILD="06Dec-0827";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -2274,7 +2276,7 @@ function render(resetScroll){
   CM=cycleModel();
   const v=$('#view'),st=v.scrollTop;
   if(!visTabs().some(t=>t[0]===ui.tab))ui.tab='today';
-  v.innerHTML=VIEWS[ui.tab]();
+  v.innerHTML=VIEWS[ui.tab]()+copyrightHtml();
   upgradeDates(v);
   $('#tabs').innerHTML=visTabs().map(([k,l])=>`<button type="button" data-act="goto" data-tab="${k}" aria-label="${l}" title="${l}" ${k===ui.tab?'aria-current="page"':''}>${ic(k)}</button>`).join('');
   document.documentElement.dataset.tab=ui.tab==='today'&&ui.homeSeg!=='today'?'summary':ui.tab;
@@ -2961,6 +2963,11 @@ function checkReminders(){
   checkReminders();setInterval(checkReminders,15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkReminders()});
 })();
+
+function copyrightHtml(){
+  const c=(typeof CLOUD!=='undefined'&&CLOUD.cfg&&CLOUD.cfg.copyright)||(window.FERN_CONFIG&&window.FERN_CONFIG.copyright)||('\u00a9 '+new Date().getFullYear()+' Fern. All rights reserved.');
+  return `<p class="copyright">${esc(c)}</p>`;
+}
 
 
 </script>
