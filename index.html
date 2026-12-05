@@ -392,8 +392,20 @@ html[data-tab=more] body{background:linear-gradient(180deg,#e6e0f0,#efe9f0 50%,#
 .dp-f{display:flex;align-items:center;gap:8px}
 input[data-dp]{cursor:pointer}
 
-.sync-chip{align-self:center;border:1px solid var(--line);background:var(--surface-solid);border-radius:99px;padding:5px 14px;font:inherit;font-size:13px;font-weight:650;color:var(--muted);cursor:pointer}
-.sync-chip.ok{color:var(--good,#2f9e6f)}.sync-chip.bad{color:#b3412f;border-color:#e3a89e;background:#fdeeea}
+#sync-chip{align-self:flex-end;display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:2px 4px;margin:-8px 2px -4px 0;font:inherit;font-size:11px;color:var(--muted);cursor:pointer;opacity:.85}
+#sync-chip i{width:7px;height:7px;border-radius:50%;background:var(--line);display:block}
+#sync-chip.ok i{background:var(--good,#2f9e6f);opacity:.7}
+#sync-chip.bad{color:#b3412f}#sync-chip.bad i{background:#d0533f}
+#sync-chip span:empty{display:none}
+
+.rem-ov{position:fixed;inset:0;z-index:300;background:rgba(30,20,60,.55);display:flex;align-items:center;justify-content:center;padding:24px;animation:remIn .2s ease-out}
+.rem-card{background:var(--surface-solid);border-radius:24px;padding:26px 22px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(30,20,60,.5)}
+.rem-card .rem-ic{width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;margin:0 auto 12px;animation:remRing 1s ease-in-out 2}
+.rem-card h3{margin:0 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.rem-card p{margin:0 0 18px;font-size:20px;font-weight:700}
+.rem-card .btnrow{justify-content:center;margin:0}
+@keyframes remIn{from{opacity:0}to{opacity:1}}
+@keyframes remRing{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-14deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-8deg)}}
 
 </style>
 </head>
@@ -405,7 +417,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="05Dec-1228";
+const BUILD="05Dec-1241";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -1262,7 +1274,7 @@ function viewMore(){
   if(s==='reminders'){
     const canN=typeof Notification!=='undefined';
     const presets=[['Log breakfast','08:30',[0,1,2,3,4,5,6]],['Drink water','11:00',[0,1,2,3,4,5,6]],['Log dinner','19:00',[0,1,2,3,4,5,6]],['Weigh-in','07:00',[0]],['Progress photo','08:00',[6]],['Take measurements','08:00',[6]]];
-    return back+pageHead('Reminders','Gentle nudges through your day')+`<div class="row"><span class="grow"></span><button class="btn primary" data-act="add-reminder">${ic('plus')} New</button></div>
+    return back+pageHead('Reminders','Gentle nudges through your day')+`<div class="row"><button class="btn" data-act="rem-test">Preview a reminder</button><span class="grow"></span><button class="btn primary" data-act="add-reminder">${ic('plus')} New</button></div>
       <div class="notice">Reminders appear while Fern is open in a tab or app window. ${canN?(Notification.permission==='granted'?'Phone and desktop alerts are on.':`<button class="link" data-act="notif-perm">Allow alerts</button> to also get a system notification.`):''}</div>
       ${pushCard()}
       ${S.reminders.length?`<section class="card"><div class="list">${[...S.reminders].sort((a,b)=>a.time<b.time?-1:1).map(r=>`<div class="item"><label class="opt" title="Turn on or off"><input type="checkbox" data-toggle-rem="${r.id}" ${r.on?'checked':''} aria-label="Enable ${esc(r.label)}"><span>${r.on?'On':'Off'}</span></label><button class="item-main" style="background:none;border:0;text-align:left;padding:0" data-act="edit-reminder" data-id="${r.id}"><b>${esc(r.time)} · ${esc(r.label)}</b><small>${r.days.length===7?'Every day':r.days.map(i=>DOW[i]).join(', ')}</small></button></div>`).join('')}</div></section>`:'<div class="empty">No reminders yet.</div>'}
@@ -1537,10 +1549,12 @@ function syncChipText(){
   if(SYNC.state==='ok')return 'Synced · '+((CLOUD.user&&CLOUD.user.email)||'signed in');
   return 'Syncing…';
 }
-const syncChipHtml=()=>{const t=syncChipText();return t?`<button type="button" class="sync-chip ${SYNC.state==='error'?'bad':SYNC.state==='ok'?'ok':''}" id="sync-chip" data-act="goto-account">${esc(t)}</button>`:''};
+const syncDotCls=()=>'sync-chip '+(SYNC.state==='error'?'bad':SYNC.state==='ok'?'ok':'idle');
+const syncDotTxt=()=>SYNC.state==='error'?'Sync problem':SYNC.state==='signedout'||(typeof CLOUD!=='undefined'&&!CLOUD.user&&SYNC.state!=='connecting')?'Not signed in':'';
+const syncChipHtml=()=>{const t=syncChipText();return t?`<button type="button" class="${syncDotCls()}" id="sync-chip" data-act="goto-account" title="${esc(t)}" aria-label="${esc(t)}"><i></i><span>${esc(syncDotTxt())}</span></button>`:''};
 function syncStatus(){
   const e=document.getElementById('sync-status');if(e)e.textContent=syncText();
-  const c=document.getElementById('sync-chip');if(c){c.textContent=syncChipText();c.className='sync-chip '+(SYNC.state==='error'?'bad':SYNC.state==='ok'?'ok':'')}
+  const c=document.getElementById('sync-chip');if(c){const t=syncChipText();c.className=syncDotCls();c.title=t;c.setAttribute('aria-label',t);c.querySelector('span').textContent=syncDotTxt()}
 }
 function syncText(){
   if(SYNC.state==='off')return 'Cloud sync is not available in this copy of Fern. Your data is saved on this device only.';
@@ -2002,8 +2016,16 @@ async function pushDisable(){
 async function pushTest(){
   try{
     const {data,error}=await CLOUD.sb.functions.invoke('fern-remind',{body:{test:true}});
-    if(error)throw error;toast(data&&data.sent?'Test sent. It should arrive in a moment.':'No device is registered yet. Turn alerts on first.');
-  }catch(e){toast('Could not send a test. Check the Edge Function is deployed.')}
+    if(error){
+      let m=error.message||'';try{if(error.context&&error.context.json){const j=await error.context.json();m=(j&&(j.error||j.message))||m}}catch(e){}
+      throw new Error(m||'function error');
+    }
+    if(data&&data.sent){toast('Test sent. It should arrive in a moment.');return}
+    if(data&&data.devices===0){toast('This account has no registered device. Turn alerts off, then on again.',{sticky:true});return}
+    const pr=(data&&data.problems&&data.problems[0])||'unknown reason';
+    toast('The phone service refused the alert: '+pr,{sticky:true});
+  }catch(e){toast('Could not send a test: '+((e&&e.message)||'check the Edge Function is deployed')+'.',{sticky:true})}
+}
 }
 function pushCard(){
   if(typeof CLOUD==='undefined'||!cloudConfigured())return '';
@@ -2514,6 +2536,7 @@ const ACT={
   sample:()=>{if(hasData()&&!S.sample){toast('Sample data only loads into an empty app.');return}loadSample();ui.date=today();render(true);toast('Sample data loaded.')},
   'cloud-signin':()=>openAccountSheet(),
   'cloud-setup':()=>openSetupSheet(),
+  'rem-test':()=>{if(document.hidden)return;showReminder('Test reminder: this is how Fern will nudge you.','rem-test');remSysNotify('Test reminder: this is how Fern will nudge you.','rem-test')},
   'cloud-signout':()=>openSignOutSheet(),
   'cloud-signout-confirm':()=>cloudSignOut(),
   'push-on':()=>pushEnable(),'push-off':()=>pushDisable(),'push-test':()=>pushTest(),
@@ -2640,6 +2663,25 @@ document.addEventListener('pointerdown',e=>{const t=e.target;if(t.matches&&t.mat
 document.addEventListener('click',e=>{const t=e.target;if(t.matches&&t.matches('input[data-clear]')&&t.dataset.was==='1'){t.checked=false;t.dataset.was=''}},true);
 
 /* ================= reminders ================= */
+function remBeep(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),t=c.currentTime;[[880,0],[1175,.22],[880,.44]].forEach(([f,o])=>{const g=c.createGain(),x=c.createOscillator();x.frequency.value=f;x.type='sine';x.connect(g);g.connect(c.destination);g.gain.setValueAtTime(0,t+o);g.gain.linearRampToValueAtTime(.25,t+o+.02);g.gain.linearRampToValueAtTime(0,t+o+.18);x.start(t+o);x.stop(t+o+.2)});setTimeout(()=>{try{c.close()}catch(e){}},1500)}catch(e){}}
+async function remSysNotify(label,tag){
+  try{
+    if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
+    const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();
+    const o={body:label,tag:tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:[200,100,200,100,200],renotify:true};
+    if(reg&&reg.showNotification)await reg.showNotification('Fern',o);else new Notification('Fern',o);
+  }catch(e){}
+}
+function showReminder(label,tag){
+  const old=document.getElementById('rem-ov');if(old)old.remove();
+  const ov=document.createElement('div');ov.id='rem-ov';ov.className='rem-ov';ov.setAttribute('role','alertdialog');ov.setAttribute('aria-label','Reminder');
+  ov.innerHTML=`<div class="rem-card"><div class="rem-ic">${ic('bell',28)}</div><h3>Reminder</h3><p>${esc(label)}</p><div class="btnrow"><button type="button" class="btn" data-snooze>Snooze 10 min</button><button type="button" class="btn primary" data-ok>Done</button></div></div>`;
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  ov.querySelector('[data-ok]').onclick=close;
+  ov.querySelector('[data-snooze]').onclick=()=>{close();setTimeout(()=>showReminder(label,tag),10*60*1000);toast('Snoozed for 10 minutes.')};
+  remBeep();try{navigator.vibrate&&navigator.vibrate([200,100,200,100,200])}catch(e){}
+}
 function checkReminders(){
   const now=new Date(),nm=now.getHours()*60+now.getMinutes(),dow=(now.getDay()+6)%7,td=today();let ch=false;
   S.reminders.forEach(r=>{
@@ -2648,8 +2690,9 @@ function checkReminders(){
     if(late<0||late>5)return;
     const key=td+' '+r.time;if(r.last===key)return;
     r.last=key;ch=true;
-    toast(r.label,{cls:'rem',sticky:true});
-    try{if(!pushOn()&&typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification('Fern',{body:r.label})}catch(e){}
+    const tag=r.id||('rem-'+r.time);
+    if(document.hidden)remSysNotify(r.label,tag);
+    showReminder(r.label,tag);
   });
   if(ch)save();
 }
