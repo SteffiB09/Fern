@@ -417,7 +417,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="05Dec-1249";
+const BUILD="05Dec-1255";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -2015,6 +2015,9 @@ async function pushDisable(){
 }
 async function pushTest(){
   try{
+    const reg=await pushReg(),sub=reg&&await reg.pushManager.getSubscription();
+    if(!sub){toast('This device is not subscribed. Turn alerts off, then on again.',{sticky:true});return}
+    try{PUSH.hash='';await pushSave(sub)}catch(e){toast('Could not save this device: '+((e&&e.message)||e)+'.',{sticky:true});return}
     const {data,error}=await CLOUD.sb.functions.invoke('fern-remind',{body:{test:true}});
     if(error){
       let m=error.message||'';try{if(error.context&&error.context.json){const j=await error.context.json();m=(j&&(j.error||j.message))||m}}catch(e){}
