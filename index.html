@@ -153,12 +153,12 @@ button.card{font:inherit;color:inherit;width:100%;text-align:left}
 .rag>div{--c:var(--muted);border:1.5px solid var(--line);background:var(--surface);border-radius:22px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:700}
 .rag>div small{font-weight:500;text-align:center}
 .rag>div::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--c);opacity:.35}
-.rag .r-g{--c:var(--good)}.rag .r-a{--c:var(--warn)}.rag .r-r{--c:var(--bad)}
+.rag .r-g{--c:var(--good)}.rag .r-a{--c:var(--warn)}.rag .r-r{--c:var(--bad)}.rag .r-k{--c:#111}
 .rag>div.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface-solid))}
 .rag>div.on::before{opacity:1;box-shadow:0 4px 14px color-mix(in srgb,var(--c) 55%,transparent)}
 .pill-rag{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;border-radius:99px;padding:3px 11px 3px 8px;background:color-mix(in srgb,var(--c) 18%,var(--surface-solid));border:1px solid var(--c);align-self:center;margin-left:auto}
 .pill-rag i{width:10px;height:10px;border-radius:50%;background:var(--c)}
-.pill-rag.r-g{--c:var(--good)}.pill-rag.r-a{--c:var(--warn)}.pill-rag.r-r{--c:var(--bad)}
+.pill-rag.r-g{--c:var(--good)}.pill-rag.r-a{--c:var(--warn)}.pill-rag.r-r{--c:var(--bad)}.pill-rag.r-k{--c:#111}
 .tgl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tgl button{border:1.5px solid var(--line);background:var(--surface-solid);border-radius:20px;padding:10px 4px;font-weight:650;font-size:13.5px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:4px}
 .tgl button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
@@ -248,7 +248,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 
 /* habit grids */
 .gc{display:flex;align-items:center;justify-content:center;background:var(--surface2);color:var(--muted);font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums}
-.gc.rag-g{background:var(--good);color:#0c1f15}.gc.rag-a{background:var(--warn);color:#2a1d00}.gc.rag-r{background:var(--bad);color:#2a0a07}
+.gc.rag-g{background:var(--good);color:#0c1f15}.gc.rag-a{background:var(--warn);color:#2a1d00}.gc.rag-r{background:var(--bad);color:#2a0a07}.gc.rag-k{background:#111;color:#fff}
 .gc.lv1{background:color-mix(in srgb,var(--accent) 25%,var(--surface2));color:var(--ink)}
 .gc.lv2{background:color-mix(in srgb,var(--accent) 50%,var(--surface2));color:var(--ink)}
 .gc.lv3{background:color-mix(in srgb,var(--accent) 78%,var(--surface2));color:var(--accent-ink)}
@@ -420,7 +420,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="06Dec-0827";
+const BUILD="07Dec-1459";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -641,10 +641,10 @@ function cycleStatus(){
   return {phase:ph?ph.phase:'follicular',cd,daysTo,next,ph,open:!!open};
 }
 /* diet colour from calories per day (set in settings) */
-const RAGN={g:'Green',a:'Amber',r:'Red'};
+const RAGN={g:'Green',a:'Amber',r:'Red',k:'Over red limit'};
 const T=k=>((S.settings.track||{})[k])!==false;
 function allowance(){return T('rag')?(+S.settings.rag.g||1500):(+S.settings.goals.kcal||2000)}
-function ragOf(total){const R=S.settings.rag;return total<=R.g?'g':total<=R.a?'a':'r'}
+function ragOf(total){const R=S.settings.rag;return total<=R.g?'g':total<=R.a?'a':(R.r&&total>R.r)?'k':'r'}
 function ragLeft(k){const R=S.settings.rag;return k<=R.g?n0(R.g-k)+' kcal left for green':k<=R.a?n0(R.a-k)+' kcal left for amber':k<=R.r?n0(R.r-k)+' kcal left in red':n0(k-R.r)+' kcal over your red limit'}
 function ragMapFor(dates){const by=group(S.meals,'date'),o={};dates.forEach(d=>{const ms=by[d];if(ms&&ms.length){const t=sum(ms,'kcal');o[d]={r:ragOf(t),t,a:S.settings.rag.g}}});return o}
 function startPeriod(d){
@@ -952,7 +952,7 @@ function dietCard(d){
   }
   const r=ms.length?ragOf(t):null,goal=day.ragGoal||null;
   const chip=(k,cls,l)=>`<button type="button" class="${cls} ${r===k?'on':''} ${goal===k?'goal':''}" data-act="rag-goal" data-v="${k}" data-date="${d}" aria-pressed="${goal===k}" aria-label="Set ${RAGN[k]} as the goal">${l}<small>Up to ${n0(R[k])}</small>${goal===k?'<em>Goal</em>':''}</button>`;
-  return card('Diet',`<div class="big"><b>${n0(t)}</b><span>kcal today</span>${pillRag(r)}</div>${bar(t/(R.r||R.a)*100,r==='r'?'bad':r==='a'?'warn':'')}
+  return card('Diet',`<div class="big"><b>${n0(t)}</b><span>kcal today</span>${pillRag(r)}</div>${bar(t/(R.r||R.a)*100,(r==='r'||r==='k')?'bad':r==='a'?'warn':'')}
     <div class="rag" role="group" aria-label="Diet colour. Tap to set today's goal. The highlighted colour is what you have reached.">${chip('g','r-g','Green')}${chip('a','r-a','Amber')}${chip('r','r-r','Red')}</div>
     <small>${ragGoalLine(d,t,ms.length)}</small><small>${r?'Reached: '+RAGN[r]+'. '+ragLeft(t):'Log food to see the colour you reach.'}</small><small>Green: ${esc(R.lg)}. Amber: ${esc(R.la)}. Red: ${esc(R.lr)}.</small>`,`<button class="link" data-act="more-go" data-v="settings">Set calories</button>`,'tint-peach');
 }
@@ -1009,7 +1009,7 @@ function foodCal(){
   const meals=S.meals.filter(m=>m.date===d).sort((a,b)=>(a.time||'')<(b.time||'')?-1:1),G=S.settings.goals;
   const k=sum(meals,'kcal'),p=sum(meals,'p'),c=sum(meals,'c'),f=sum(meals,'f'),a=allowance(d),r=meals.length?ragOf(k):null;
   const tot=p*4+c*4+f*9||1;
-  let h=card('Calories',`<div class="big"><b>${n0(k)}</b><span>kcal · ${T('rag')?'green up to ':'goal '}${n0(a)}</span>${T('rag')?pillRag(r):''}</div>${bar(k/a*100,T('rag')?(r==='r'?'bad':r==='a'?'warn':''):(k>a?'bad':''))}
+  let h=card('Calories',`<div class="big"><b>${n0(k)}</b><span>kcal · ${T('rag')?'green up to ':'goal '}${n0(a)}</span>${T('rag')?pillRag(r):''}</div>${bar(k/a*100,T('rag')?((r==='r'||r==='k')?'bad':r==='a'?'warn':''):(k>a?'bad':''))}
     <small>${T('rag')?(meals.length?ragLeft(k):'Log food to see your colour.')+(getDay(d).ragGoal?' '+ragGoalLine(d,k,meals.length):''):(meals.length?(a>=k?n0(a-k)+' kcal left today.':n0(k-a)+' kcal over today.'):'Log food to see your total.')}</small>
     <div class="grid3">${macroCell('Protein',p,G.protein)}${macroCell('Carbs',c,G.carb)}${macroCell('Fat',f,G.fat)}</div>
     ${k>0?`<div class="stack" aria-hidden="true"><i style="width:${p*4/tot*100}%;background:var(--ph-f)"></i><i style="width:${c*4/tot*100}%;background:var(--ph-o)"></i><i style="width:${f*9/tot*100}%;background:var(--ph-m)"></i></div><div class="legend"><span><i class="sw" style="background:var(--ph-f)"></i>Protein ${Math.round(p*4/tot*100)}%</span><span><i class="sw" style="background:var(--ph-o)"></i>Carbs ${Math.round(c*4/tot*100)}%</span><span><i class="sw" style="background:var(--ph-m)"></i>Fat ${Math.round(f*9/tot*100)}%</span></div>`:''}`,'','tint-blue');
@@ -1150,7 +1150,7 @@ const HABITS=[['diet','Diet RAG'],['water','Water'],['steps','Steps'],['exercise
 const habitsOn=()=>HABITS.filter(([k])=>T(k==='diet'?'rag':k));
 function habitCell(h,d,ctx){
   const dy=getDay(d),G=S.settings.goals;
-  if(h==='diet'){const v=ctx.rag[d];return v?{cls:'rag-'+v.r,t:v.r.toUpperCase(),tip:`${RAGN[v.r]}: ${n0(v.t)} of ${n0(v.a)} kcal`+(dy.ragGoal?` · goal ${RAGN[dy.ragGoal]}`:'')}:{cls:'',t:'',tip:'No food logged'}}
+  if(h==='diet'){const v=ctx.rag[d];return v?{cls:'rag-'+v.r,t:v.r==='k'?'B':v.r.toUpperCase(),tip:`${RAGN[v.r]}: ${n0(v.t)} of ${n0(v.a)} kcal`+(dy.ragGoal?` · goal ${RAGN[dy.ragGoal]}`:'')}:{cls:'',t:'',tip:'No food logged'}}
   if(h==='mood'){return dy.mood?{cls:'mo-'+dy.mood,t:String(dy.mood),tip:'Mood: '+MOODS[dy.mood-1]}:{cls:'',t:'',tip:'No mood logged'}}
   let val,pct,tip;
   if(h==='water'){val=dy.water;pct=val/G.water;tip=n0(val)+' ml'}
@@ -1161,7 +1161,7 @@ function habitCell(h,d,ctx){
   return {cls:'lv'+lv,t:'',tip};
 }
 function habitLegend(h){
-  if(h==='diet')return `<span><i class="sw gc rag-g"></i>Green</span><span><i class="sw gc rag-a"></i>Amber</span><span><i class="sw gc rag-r"></i>Red</span><span><i class="sw gc"></i>Not logged</span>`;
+  if(h==='diet')return `<span><i class="sw gc rag-g"></i>Green</span><span><i class="sw gc rag-a"></i>Amber</span><span><i class="sw gc rag-r"></i>Red</span><span><i class="sw gc rag-k"></i>Over red limit</span><span><i class="sw gc"></i>Not logged</span>`;
   if(h==='mood')return MOODS.map((l,i)=>`<span><i class="sw gc mo-${i+1}"></i>${l}</span>`).join('')+`<span><i class="sw gc"></i>None</span>`;
   const G=S.settings.goals,u=h==='water'?`${n0(G.water)} ml`:h==='steps'?`${n0(G.steps)} steps`:'60 min';
   return `<span><i class="sw gc"></i>None</span><span><i class="sw gc lv1"></i>Some</span><span><i class="sw gc lv2"></i>Half</span><span><i class="sw gc lv3"></i>Nearly</span><span><i class="sw gc lv4"></i>Goal (${u})</span>`;
@@ -1191,7 +1191,7 @@ function habitGrid(r,anchor,dates){
   }
   dates.forEach(d=>{const c=cell(d);if(c.cls)counts[c.cls]=(counts[c.cls]||0)+1});
   let summary='';
-  if(h==='diet')summary=`<div class="legend"><b style="color:var(--ink)">${counts['rag-g']||0} green</b><b style="color:var(--ink)">${counts['rag-a']||0} amber</b><b style="color:var(--ink)">${counts['rag-r']||0} red</b></div>`;
+  if(h==='diet')summary=`<div class="legend"><b style="color:var(--ink)">${counts['rag-g']||0} green</b><b style="color:var(--ink)">${counts['rag-a']||0} amber</b><b style="color:var(--ink)">${counts['rag-r']||0} red</b><b style="color:var(--ink)">${counts['rag-k']||0} over</b></div>`;
   return card('Habit tracker',`<div class="seg sm" role="group" aria-label="Habit">${habitsOn().map(([k,l])=>`<button type="button" class="${k===h?'on':''}" aria-pressed="${k===h}" data-act="habit-grid" data-v="${k}">${l}</button>`).join('')}</div>${summary}${body}<div class="legend">${habitLegend(h)}</div>`);
 }
 
@@ -1455,7 +1455,7 @@ function buildExport(range,anchor,sel,fmt){
   const U=S.settings.units,L=[`# Fern summary: ${label}`,'',`Period: ${from} to ${to}. Exported ${today()}.`,''];
   const meals=dates.flatMap(d=>ctx.meals[d]||[]),exs=dates.flatMap(d=>ctx.ex[d]||[]),lfs=dates.flatMap(d=>ctx.lifts[d]||[]);
   const logged=dates.filter(d=>(ctx.meals[d]||[]).length),days=dates.map(getDay);
-  if(sel.diet){const ks=logged.map(d=>sum(ctx.meals[d],'kcal')),rg=ks.map(ragOf);L.push('## Calories and Diet RAG',`- Days logged: ${logged.length}`,`- Average: ${n0(avg(ks)||0)} kcal a day (green up to ${n0(S.settings.rag.g)}, amber up to ${n0(S.settings.rag.a)}, red up to ${n0(S.settings.rag.r)})`,`- Green ${rg.filter(x=>x==='g').length}, amber ${rg.filter(x=>x==='a').length}, red ${rg.filter(x=>x==='r').length}`,'')}
+  if(sel.diet){const ks=logged.map(d=>sum(ctx.meals[d],'kcal')),rg=ks.map(ragOf);L.push('## Calories and Diet RAG',`- Days logged: ${logged.length}`,`- Average: ${n0(avg(ks)||0)} kcal a day (green up to ${n0(S.settings.rag.g)}, amber up to ${n0(S.settings.rag.a)}, red up to ${n0(S.settings.rag.r)})`,`- Green ${rg.filter(x=>x==='g').length}, amber ${rg.filter(x=>x==='a').length}, red ${rg.filter(x=>x==='r').length}, over red limit ${rg.filter(x=>x==='k').length}`,'')}
   if(sel.macros&&logged.length)L.push('## Macros (daily average)',`- Protein ${n0(sum(meals,'p')/logged.length)} g, carbs ${n0(sum(meals,'c')/logged.length)} g, fat ${n0(sum(meals,'f')/logged.length)} g`,'');
   const wl=days.filter(x=>x.water!=null),sl=days.filter(x=>x.steps!=null);
   if(sel.water)L.push('## Water',`- ${wl.length} day${wl.length===1?'':'s'} logged, average ${n0(wl.length?sum(wl,'water')/wl.length:0)} ml (goal ${n0(S.settings.goals.water)} ml), goal met ${wl.filter(x=>x.water>=S.settings.goals.water).length} times`,'');
@@ -1482,7 +1482,7 @@ function buildExport(range,anchor,sel,fmt){
     L.push('## Month by month','');
     for(let m=1;m<=12;m++){const mm=pad(m),ds=dates.filter(d=>d.slice(5,7)===mm),parts=[];
       const lg=ds.filter(d=>(ctx.meals[d]||[]).length);
-      if(sel.diet&&lg.length){const ks=lg.map(d=>sum(ctx.meals[d],'kcal')),rg=ks.map(ragOf);parts.push(`${n0(avg(ks))} kcal avg, G${rg.filter(x=>x==='g').length} A${rg.filter(x=>x==='a').length} R${rg.filter(x=>x==='r').length}`)}
+      if(sel.diet&&lg.length){const ks=lg.map(d=>sum(ctx.meals[d],'kcal')),rg=ks.map(ragOf);parts.push(`${n0(avg(ks))} kcal avg, G${rg.filter(x=>x==='g').length} A${rg.filter(x=>x==='a').length} R${rg.filter(x=>x==='r').length} B${rg.filter(x=>x==='k').length}`)}
       const dd=ds.map(getDay);
       if(sel.water){const a=dd.filter(x=>x.water!=null);if(a.length)parts.push(`water ${n0(sum(a,'water')/a.length)} ml`)}
       if(sel.steps){const a=dd.filter(x=>x.steps!=null);if(a.length)parts.push(`steps ${n0(sum(a,'steps')/a.length)}`)}
