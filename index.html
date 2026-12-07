@@ -420,7 +420,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="07Dec-1459";
+const BUILD="07Dec-1514";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -1023,7 +1023,7 @@ function foodCal(){
 }
 function foodDiary(){
   const d=ui.date,day=getDay(d);
-  const items=[...S.meals.filter(m=>m.date===d).map(m=>({k:'m',t:m.time||'00:00',m})),...S.exercise.filter(e=>e.date===d).map(e=>({k:'e',t:e.time||'00:00',e})),...(T('meds')?S.medlog.filter(x=>x.date===d&&!mealOf(x)).map(x=>({k:'d',t:x.time||'00:00',x})):[])].sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
+  const items=[...S.meals.filter(m=>m.date===d).map(m=>({k:'m',t:m.time||'00:00',m})),...S.exercise.filter(e=>e.date===d).map(e=>({k:'e',t:e.time||'00:00',e})),...(T('meds')?groupDoses(S.medlog.filter(x=>x.date===d&&!mealOf(x))):[])].sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
   let h=(T('mood')?moodCard(d):'')+(T('symptoms')?stomachCard(d):'')+card('Notes about the day',`<div class="field"><label class="sr" for="dnote">Notes about the day</label><textarea id="dnote" placeholder="Energy, sleep, cravings, stress" data-bind="day:diaryNote" data-date="${d}">${esc(day.diaryNote||'')}</textarea></div>`);
   h+=`<div class="btnrow"><button class="btn primary" data-act="add-meal">${ic('plus')} Add meal</button>${T('meds')?`<button class="btn" data-act="add-dose">${ic('meds',16)} Log medication</button>`:''}</div>`;
   let list='',lastMeal=null;
@@ -1034,7 +1034,7 @@ function foodDiary(){
       if(m.time)lastMeal=m.time;
       list+=`<button class="item" data-act="edit-meal" data-id="${m.id}"><span class="tm">${esc(m.time||'--:--')}</span><span class="item-main"><b>${esc(m.name)} <small>· ${esc(m.type)} · ${n0(m.kcal)} kcal</small></b><span class="chips" style="margin-top:3px">${miniFace(m.mood)}${(m.stomach||[]).map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</span>${m.ing?`<small>${esc(m.ing.length>70?m.ing.slice(0,68)+'…':m.ing)}</small>`:''}${T('meds')&&medsFor(m.id).length?`<small>${ic('meds',13)} ${esc(medsFor(m.id).map(medTxt).join(', '))}</small>`:''}${m.stomachNote?`<small>${esc(m.stomachNote)}</small>`:''}${m.note?`<small>${esc(m.note)}</small>`:''}</span></button>`;
     }else if(it.k==='d'){
-      list+=doseRow(it.x);
+      list+=it.xs.length>1?doseGroupRow(it.xs):doseRow(it.xs[0]);
     }else{
       const e=it.e;
       list+=`<button class="item" data-act="edit-ex" data-id="${e.id}"><span class="tm">${esc(e.time||'--:--')}</span><span class="item-main"><b>${ic('run',16)} ${esc(e.type)} <small>· ${n0(e.mins)} min${e.level?' · '+esc(e.level):''}</small></b><span class="chips" style="margin-top:3px">${miniFace(e.mood)}</span>${e.note?`<small>${esc(e.note)}</small>`:''}</span></button>`;
@@ -1574,6 +1574,7 @@ function openDoseSheet(id,presetMed){
   const mealOpts=date=>{const ms=S.meals.filter(m=>m.date===date).sort(byTime);return `<option value="">Not in food</option>`+ms.map(m=>`<option value="${m.id}" ${m.id===v.mealId?'selected':''}>${esc((m.time?m.time+' ':'')+m.name)}</option>`).join('')};
   openSheet({title:l?'Edit dose':'Log a dose',
     html:`<div class="field"><label for="ds-m">Medication</label><select id="ds-m" name="medId">${meds.map(m=>`<option value="${m.id}" ${m.id===v.medId?'selected':''}>${esc(m.name)}</option>`).join('')}<option value="" ${!v.medId?'selected':''}>Other (not in my list)</option></select></div>
+    ${!l&&medActive().length>1?`<div class="field"><span class="lbl">Also taken at this time</span><div class="opts" id="ds-also">${medActive().map(m=>`<label class="opt" data-m="${m.id}"><input type="checkbox" name="also" value="${m.id}"><span>${esc(m.name)}${m.dose?' '+esc(m.dose):''}</span></label>`).join('')}</div><small>They are logged together and show as one entry in your diary.</small></div>`:''}
     <div class="field" id="ds-other" ${v.medId?'hidden':''}><label for="ds-on">Name</label><input id="ds-on" name="oname" type="text" value="${esc(v.medId?'':v.name)}"></div>
     <div class="field"><label for="ds-d">Dose</label><input id="ds-d" name="dose" type="text" autocomplete="off" value="${esc(v.dose||'')}" placeholder="e.g. 10 mg"></div>
     <div class="fields"><div class="field"><label for="ds-dt">Date</label><input id="ds-dt" name="date" type="date" value="${v.date}"></div><div class="field"><label for="ds-tm">Time taken</label><input id="ds-tm" name="time" type="time" value="${esc(v.time||'')}"></div></div>
@@ -1592,7 +1593,10 @@ function openDoseSheet(id,presetMed){
       const mid=fval(f,'medId'),med=medById(mid),name=med?med.name:fval(f,'oname').trim();
       if(!name){toast('Choose or type a medication.');return}
       const rec={id:l?l.id:uid(),date:fval(f,'date')||ui.date,time:fval(f,'time'),medId:mid,name,dose:fval(f,'dose').trim(),note:fval(f,'note').trim(),mealId:fval(f,'mealId')};
-      if(l)Object.assign(l,rec);else S.medlog.push(rec);
+      if(l)Object.assign(l,rec);else{
+        S.medlog.push(rec);
+        fchecked(f,'also').filter(id=>id!==mid).forEach(id=>{const m=medById(id);if(m)S.medlog.push({id:uid(),date:rec.date,time:rec.time,medId:id,name:m.name,dose:m.dose||'',note:'',mealId:rec.mealId})});
+      }
       ui.date=rec.date;save();closeSheet();render();
     }});
 }
@@ -1662,6 +1666,21 @@ function openCopyPrevSheet(type){
       save();closeSheet();render();
       toast('Copied '+made.length+' item'+(made.length===1?'':'s'),{action:'Undo',fn:()=>{S.meals=S.meals.filter(x=>!made.includes(x.id));S.medlog=S.medlog.filter(x=>!made.includes(x.mealId));save();render()}});
     }});
+}
+
+/* medication taken at the same time shows as one entry in the food diary */
+function groupDoses(list){
+  const by={};
+  list.forEach(x=>{const k=x.time||'';(by[k]=by[k]||[]).push(x)});
+  return Object.keys(by).sort().map(k=>({k:'d',t:k||'00:00',xs:by[k]}));
+}
+function doseGroupRow(xs){
+  const t=xs[0].time||'',d=xs[0].date;
+  return `<button class="item" data-act="dose-group" data-d="${d}" data-t="${esc(t)}"><span class="tm">${esc(t||'--:--')}</span><span class="item-main"><b>${ic('meds',16)} Medication <small>· ${xs.length} taken</small></b><small>${esc(xs.map(medTxt).join(', '))}</small></span></button>`;
+}
+function openDoseGroup(d,t){
+  const xs=S.medlog.filter(x=>x.date===d&&(x.time||'')===t&&!mealOf(x));
+  openSheet({title:'Medication at '+(t||'no set time'),noFooter:true,html:`<div class="list">${xs.map(doseRow).join('')}</div><small class="muted">Tap one to change or delete it.</small>`});
 }
 
 /* ================= sex tracker (Cycle tab) ================= */
@@ -2849,6 +2868,7 @@ const ACT={
   'contra-inj':()=>contraInjectionToday(),
   'add-sex':()=>openSexSheet(),
   'edit-sex':t=>openSexSheet(t.dataset.id),
+  'dose-group':t=>openDoseGroup(t.dataset.d,t.dataset.t),
   'add-med':()=>openMedSheet(),
   'edit-med':t=>openMedSheet(t.dataset.id),
   'add-dose':t=>openDoseSheet(null,t&&t.dataset?t.dataset.med:null),
