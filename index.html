@@ -422,7 +422,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="07Dec-1538";
+const BUILD="07Dec-1544";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -898,6 +898,7 @@ const DEFSYM=['Fine','Bloated','Acid reflux','Cramps','Gas','Nausea','Constipati
 const symptomList=()=>Array.isArray(S.settings.symptoms)&&S.settings.symptoms.length?S.settings.symptoms:DEFSYM;
 const SYMPTOMS=['Cramps','Headache','Bloating','Fatigue','Cravings','Acne','Tender breasts','Backache','Nausea'];
 const FLOW=['Spotting','Light','Medium','Heavy'];
+const exTypeList=cur=>{const c=(S.settings.exCustom||[]),l=EX_TYPES.filter(x=>x!=='Other').concat(c.filter(x=>!EX_TYPES.includes(x)),['Other']);if(cur&&!l.includes(cur))l.splice(l.length-1,0,cur);return l};
 const EX_TYPES=['Walk','Run','Gym','Yoga','Cycle','Swim','Pilates','HIIT','Other'];
 const MEAS=[['waist','Waist'],['hips','Hips'],['chest','Chest']];
 const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -2590,7 +2591,7 @@ function openExSheet(id){
   const e=id?S.exercise.find(x=>x.id===id):null;
   const v=e||{type:'Walk',date:ui.date,time:nowTime(),mins:30,level:'Moderate',mood:null,note:''};
   openSheet({title:e?'Edit exercise':'Add exercise',
-    html:`<div class="field"><span class="lbl">Type</span>${radios('type',EX_TYPES,v.type)}</div>
+    html:`<div class="field"><span class="lbl">Type</span>${radios('type',exTypeList(v.type),v.type)}<div style="margin-top:8px"><label for="e-newtype" class="muted" style="font-size:13px">Or add a new type</label><input id="e-newtype" name="newtype" type="text" maxlength="24" placeholder="For example Boxing or Hiking"></div></div>
     <div class="fields"><div class="field"><label for="e-date">Date</label><input id="e-date" name="date" type="date" value="${v.date}"></div><div class="field"><label for="e-time">Start time</label><input id="e-time" name="time" type="time" value="${esc(v.time||'')}"></div><div class="field"><label for="e-min">Minutes</label><input id="e-min" name="mins" type="number" inputmode="numeric" min="1" value="${v.mins}"></div></div>
     ${painFields('',v.rpe?v:Object.assign({},v,{rpe:v.level==='Easy'?3:v.level==='Hard'?8:v.level==='Moderate'?5:null}),true)}
     <div class="field"><label for="e-kcal">Calories burned (optional)</label><input id="e-kcal" name="kcal" type="number" inputmode="numeric" min="0" step="1" value="${e&&e.kcal!=null&&e.kcal!==''?e.kcal:''}" placeholder="Leave empty to estimate"><small>Fern estimates it from your weight, minutes and effort, counting only what is above resting. Enter your watch or machine number to use that instead.</small></div>
@@ -2599,8 +2600,9 @@ function openExSheet(id){
     onDelete:e?()=>removeItem('exercise',id,'Exercise'):null,
     onSubmit(f){
       const mins=toNum(fval(f,'mins'));if(!mins||mins<=0){toast('Enter how many minutes.');return}
-      const ty=f.querySelector('input[name=type]:checked'),mo=f.querySelector('input[name=mood]:checked'),pn=readPain(f,'',true);
-      const rec={id:e?e.id:uid(),type:ty?ty.value:'Other',date:fval(f,'date')||ui.date,time:fval(f,'time'),mins,level:pn.rpe?(pn.rpe<=4?'Easy':pn.rpe<=7?'Moderate':'Hard'):'',rpe:pn.rpe,pain:pn.pain,painAreas:pn.painAreas,painNote:pn.painNote,mood:mo?+mo.value:null,note:fval(f,'note').trim(),kcal:fval(f,'kcal')===''?null:Math.round(toNum(fval(f,'kcal'))||0)};
+      const ty=f.querySelector('input[name=type]:checked'),mo=f.querySelector('input[name=mood]:checked'),pn=readPain(f,'',true),nt0=fval(f,'newtype').trim().replace(/\s+/g,' ').slice(0,24),nt=nt0?(exTypeList().find(x=>x.toLowerCase()===nt0.toLowerCase())||nt0[0].toUpperCase()+nt0.slice(1)):'';
+      const rec={id:e?e.id:uid(),type:nt||(ty?ty.value:'Other'),date:fval(f,'date')||ui.date,time:fval(f,'time'),mins,level:pn.rpe?(pn.rpe<=4?'Easy':pn.rpe<=7?'Moderate':'Hard'):'',rpe:pn.rpe,pain:pn.pain,painAreas:pn.painAreas,painNote:pn.painNote,mood:mo?+mo.value:null,note:fval(f,'note').trim(),kcal:fval(f,'kcal')===''?null:Math.round(toNum(fval(f,'kcal'))||0)};
+      if(nt&&!EX_TYPES.includes(nt)&&!(S.settings.exCustom||[]).includes(nt))S.settings.exCustom=(S.settings.exCustom||[]).concat(nt);
       if(e)Object.assign(e,rec);else S.exercise.push(rec);
       ui.date=rec.date;save();closeSheet();render();
     }});
