@@ -422,7 +422,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="07Dec-1544";
+const BUILD="09Dec-0853";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -452,7 +452,7 @@ const toNum=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x
 /* ================= state ================= */
 const DEF=()=>({v:1,sample:false,
   settings:{units:{w:'kg',m:'cm'},goals:{kcal:2000,protein:110,carb:220,fat:65,water:2000,steps:8000,exMin:10,exSess:60,exDays:[]},cycle:{len:28,period:5},weightMode:'weighins',track:{cycle:true,rag:true,water:true,steps:true,mood:true,symptoms:true,exercise:true,body:true},startWeight:null,goalWeight:null,rag:{g:1500,a:1800,r:2100,lg:'1 kg loss per week',la:'0.5 kg loss per week',lr:'Maintenance'},symptoms:null},
-  days:{},meals:[],saved:[],recipes:[],exercise:[],lifts:[],plans:[],injuries:[],pain:[],periods:[],weights:[],deltas:[],measures:[],photos:[],notes:[],reminders:[],meds:[],medlog:[],sexlog:[],contra:[],active:null,sync:{h:{},t:{},o:{}}});
+  days:{},meals:[],saved:[],recipes:[],exercise:[],lifts:[],plans:[],injuries:[],pain:[],periods:[],weights:[],deltas:[],measures:[],photos:[],notes:[],reminders:[],meds:[],medlog:[],sexlog:[],bowel:[],contra:[],active:null,sync:{h:{},t:{},o:{}}});
 let S=DEF();
 const ui={tab:'today',date:today(),foodSeg:'cal',bodySeg:'weight',moreSeg:null,calMonth:today().slice(0,7),sumRange:'week',homeSeg:'today',sumDate:today(),compare:false,cmp:[],noteQ:'',saveError:false,exSeg:'sessions',liftName:null};
 const getDay=d=>S.days[d]||{};
@@ -991,6 +991,7 @@ function viewToday(){
       <div class="field"><label class="sr" for="steps-in">Steps</label><input id="steps-in" type="number" inputmode="numeric" min="0" placeholder="Total steps" value="${day.steps!=null?day.steps:''}" data-bind="day:steps" data-date="${d}"></div><button class="btn sm" data-act="steps" data-n="1000">+1,000</button></section>`;
   if(T('water')||T('steps'))h+=`<div class="${T('water')&&T('steps')?'grid2':''}">${T('water')?waterT:''}${T('steps')?stepsT:''}</div>`;
   h+=dietCard(d);
+  h+=bowelCard(d);
   if(T('symptoms'))h+=stomachCard(d);
   if(T('exercise'))h+=`<button class="card tint-lilac" data-act="goto-move"><div class="tile-h"><span class="ico">${ic('run')}</span><h3>Exercise</h3></div><div style="display:flex;gap:12px;align-items:flex-end"><div class="big" style="flex:1"><b>${n0(exMin)}</b><span>min</span></div>${ex.length?`<div class="big" style="flex:1;justify-content:flex-end;text-align:right"><b>~${n0(exBurnDay(d))}</b><span>kcal burned (est.)</span></div>`:''}</div>${bar(exMin/exGoalD(d)*100)}<small>Today: ${n0(exMin)} of ${n0(exGoalD(d))} min goal${exWorkoutDay(d)?' (workout day)':''}. This week: ${n0(exWeekMin(d))} of ${n0(exGoalW())} min.</small><small>${ex.length?ex.map(e=>esc(e.type)).join(', '):'None logged. Tap to add.'}</small></button>`;
   if(d===today()){
@@ -1032,7 +1033,7 @@ function foodCal(){
 function foodDiary(){
   const d=ui.date,day=getDay(d);
   const items=[...S.meals.filter(m=>m.date===d).map(m=>({k:'m',t:m.time||'00:00',m})),...S.exercise.filter(e=>e.date===d).map(e=>({k:'e',t:e.time||'00:00',e})),...(T('meds')?groupDoses(S.medlog.filter(x=>x.date===d&&!mealOf(x))):[])].sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
-  let h=(T('mood')?moodCard(d):'')+(T('symptoms')?stomachCard(d):'')+card('Notes about the day',`<div class="field"><label class="sr" for="dnote">Notes about the day</label><textarea id="dnote" placeholder="Energy, sleep, cravings, stress" data-bind="day:diaryNote" data-date="${d}">${esc(day.diaryNote||'')}</textarea></div>`);
+  let h=(T('mood')?moodCard(d):'')+bowelCard(d)+(T('symptoms')?stomachCard(d):'')+card('Notes about the day',`<div class="field"><label class="sr" for="dnote">Notes about the day</label><textarea id="dnote" placeholder="Energy, sleep, cravings, stress" data-bind="day:diaryNote" data-date="${d}">${esc(day.diaryNote||'')}</textarea></div>`);
   h+=`<div class="btnrow"><button class="btn primary" data-act="add-meal">${ic('plus')} Add meal</button>${T('meds')?`<button class="btn" data-act="add-dose">${ic('meds',16)} Log medication</button>`:''}</div>`;
   let list='',lastMeal=null;
   items.forEach(it=>{
@@ -1154,12 +1155,13 @@ function rangeInfo(r,a){
 }
 
 /* ================= habit dot grids (week, month, year) ================= */
-const HABITS=[['diet','Diet RAG'],['water','Water'],['steps','Steps'],['exercise','Exercise'],['mood','Mood']];
+const HABITS=[['diet','Diet RAG'],['water','Water'],['steps','Steps'],['exercise','Exercise'],['bowel','Bowel'],['mood','Mood']];
 const habitsOn=()=>HABITS.filter(([k])=>T(k==='diet'?'rag':k));
 function habitCell(h,d,ctx){
   const dy=getDay(d),G=S.settings.goals;
   if(h==='diet'){const v=ctx.rag[d];return v?{cls:'rag-'+v.r,t:v.r==='k'?'B':v.r.toUpperCase(),tip:`${RAGN[v.r]}: ${n0(v.t)} of ${n0(v.a)} kcal`+(dy.ragGoal?` · goal ${RAGN[dy.ragGoal]}`:'')}:{cls:'',t:'',tip:'No food logged'}}
   if(h==='mood'){return dy.mood?{cls:'mo-'+dy.mood,t:String(dy.mood),tip:'Mood: '+MOODS[dy.mood-1]}:{cls:'',t:'',tip:'No mood logged'}}
+  if(h==='bowel'){const c=(ctx.bowel[d]||[]).length;return c?{cls:'lv'+Math.min(c,4),t:String(c),tip:c+(c===1?' bowel movement':' bowel movements')}:{cls:'',t:'',tip:'None logged'}}
   let val,pct,tip;
   if(h==='water'){val=dy.water;pct=val/G.water;tip=n0(val)+' ml'}
   else if(h==='steps'){val=dy.steps;pct=val/G.steps;tip=n0(val)+' steps'}
@@ -1171,12 +1173,13 @@ function habitCell(h,d,ctx){
 function habitLegend(h){
   if(h==='diet')return `<span><i class="sw gc rag-g"></i>Green</span><span><i class="sw gc rag-a"></i>Amber</span><span><i class="sw gc rag-r"></i>Red</span><span><i class="sw gc rag-k"></i>Over red limit</span><span><i class="sw gc"></i>Not logged</span>`;
   if(h==='mood')return MOODS.map((l,i)=>`<span><i class="sw gc mo-${i+1}"></i>${l}</span>`).join('')+`<span><i class="sw gc"></i>None</span>`;
+  if(h==='bowel')return `<span><i class="sw gc"></i>None</span><span><i class="sw gc lv1"></i>1</span><span><i class="sw gc lv2"></i>2</span><span><i class="sw gc lv3"></i>3</span><span><i class="sw gc lv4"></i>4 or more</span>`;
   const G=S.settings.goals,u=h==='water'?`${n0(G.water)} ml`:h==='steps'?`${n0(G.steps)} steps`:n0(exGoalD())+' min'+((S.settings.goals.exDays||[]).length?' ('+n0(exGoalD(addDays(mondayOf(today()),((S.settings.goals.exDays||[])[0]))))+' on workout days)':'');
   return `<span><i class="sw gc"></i>None</span><span><i class="sw gc lv1"></i>Some</span><span><i class="sw gc lv2"></i>Half</span><span><i class="sw gc lv3"></i>Nearly</span><span><i class="sw gc lv4"></i>Goal (${u})</span>`;
 }
 function habitGrid(r,anchor,dates){
   const hs=habitsOn(),h=hs.some(x=>x[0]===ui.gridHabit)?ui.gridHabit:(hs[0]||['diet'])[0];
-  const ctx={rag:ragMapFor(dates),ex:group(S.exercise,'date')};
+  const ctx={rag:ragMapFor(dates),ex:group(S.exercise,'date'),bowel:group(S.bowel,'date')};
   const cell=d=>habitCell(h,d,ctx);
   const counts={};
   let body='';
@@ -1245,6 +1248,8 @@ function viewSummary(){
   /* stomach */
   const stc={};allMeals.forEach(m=>(m.stomach||[]).forEach(s=>stc[s]=(stc[s]||0)+1));dates.forEach(d=>(getDay(d).stomachTags||[]).forEach(s=>stc[s]=(stc[s]||0)+1));
   const stE=Object.entries(stc).sort((a,b)=>b[1]-a[1]);
+  const bw=S.bowel.filter(x=>x.date>=from&&x.date<=to);
+  if(bowelOn()&&bw.length){const bd=new Set(bw.map(x=>x.date)).size,ts=bw.map(x=>tmin(x.time)).filter(x=>x!=null).sort((a,b)=>a-b),bt=bw.filter(x=>x.type);h+=card('Bowel movements',`<div class="grid3"><div class="stat"><small>Total</small><b>${bw.length}</b></div><div class="stat"><small>Per day</small><b>${n1(bw.length/dates.length)}</b></div><div class="stat"><small>Usual time</small><b>${ts.length?minT(ts[Math.floor(ts.length/2)]):'-'}</b></div></div><small>${bd} of ${dates.length} days had at least one.${(()=>{const p=bw.filter(x=>x.effort==='Had to push'||x.effort==='Strained a lot').length;return p?' You needed to push or strain '+p+(p===1?' time.':' times.'):''})()}${bt.length?' Most common type: '+BRISTOL[+Object.entries(bt.reduce((c,x)=>(c[x.type]=(c[x.type]||0)+1,c),{})).sort((a,b)=>b[1]-a[1])[0][0]-1]+'.':''}</small>`)}
   if(T('symptoms')&&stE.length)h+=card('Symptoms',`<div class="chips">${stE.map(([s,n])=>`<span class="tag">${esc(s)} ${n}</span>`).join('')}</div><small>Counts days and meals where you logged each one.</small>`);
   const mn=dates.map(d=>({d,m:getDay(d).mood,mn:getDay(d).moodNote,sn:getDay(d).stomachNote})).filter(x=>x.mn||x.sn);
   if(mn.length)h+=card('Mood and symptom notes',`<div class="list">${mn.slice(-8).reverse().map(x=>`<div class="item"><span class="item-main"><b>${fmtD(x.d)} ${miniFace(x.m)}</b>${x.mn?`<small>Mood: ${esc(x.mn)}</small>`:''}${x.sn?`<small>Symptoms: ${esc(x.sn)}</small>`:''}</span></div>`).join('')}</div>`);
@@ -1420,7 +1425,7 @@ function moveRecovery(){
 
 
 /* ================= EXPORT SUMMARY ================= */
-const EXP_SECTIONS=[['diet','Calories and Diet RAG'],['macros','Macros'],['meals','Meals eaten, item by item'],['water','Water'],['steps','Steps'],['exercise','Exercise sessions'],['lifts','Strength lifts'],['pain','Pain and injuries'],['mood','Mood'],['symptoms','Symptoms'],['weight','Weight and measurements'],['cycle','Cycle'],['meds','Medication taken'],['sex','Sex and protection'],['contra','Contraception'],['notes','Notes']];
+const EXP_SECTIONS=[['diet','Calories and Diet RAG'],['macros','Macros'],['meals','Meals eaten, item by item'],['water','Water'],['steps','Steps'],['exercise','Exercise sessions'],['lifts','Strength lifts'],['pain','Pain and injuries'],['mood','Mood'],['symptoms','Symptoms'],['bowel','Bowel movements'],['weight','Weight and measurements'],['cycle','Cycle'],['meds','Medication taken'],['sex','Sex and protection'],['contra','Contraception'],['notes','Notes']];
 const csvCell=v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function expDay(d,sel,ctx){
   const dy=getDay(d),ms=(ctx.meals[d]||[]).slice().sort((a,b)=>(a.time||'')<(b.time||'')?-1:1),ex=ctx.ex[d]||[],lf=ctx.lifts[d]||[],G=S.settings.units;
@@ -1444,11 +1449,12 @@ function expDay(d,sel,ctx){
   }
   if(sel.cycle){const i=phaseFor(d);add('Cycle phase',i?PH[i.phase].name+(i.pred?' (predicted)':''):'');add('Flow',dy.flow||'')}
   if(sel.meds)add('Medication',(ctx.meds[d]||[]).slice().sort(byTime).map(l=>`${l.time||''} ${l.name}${l.dose?' '+l.dose:''}${l.mealId?' (in food)':''}`.trim()).join('; '));
+  if(sel.bowel){const bl=(ctx.bowel[d]||[]).slice().sort((a,b)=>(a.time||'')<(b.time||'')?-1:1);add('Bowel movements',bl.length||'');add('Bowel times',bl.map(b=>(b.time||'?')+(b.type?' (type '+b.type+')':'')+(b.effort?' ['+b.effort.toLowerCase()+']':'')).join(', '))}
   if(sel.sex)add('Sex',(ctx.sex[d]||[]).map(l=>'Protection: '+protTxt(l)).join('; '));
   if(sel.notes){add('Day note',dy.diaryNote||'');add('Notes',S.notes.filter(n=>n.date===d).map(n=>(n.title?n.title+': ':'')+(n.body||'')).join(' | '))}
   return o;
 }
-function expCtx(){return {meals:group(S.meals,'date'),ex:group(S.exercise,'date'),lifts:group(S.lifts,'date'),pain:painEntries(),meds:group(S.medlog,'date'),sex:group(S.sexlog,'date')}}
+function expCtx(){return {meals:group(S.meals,'date'),ex:group(S.exercise,'date'),lifts:group(S.lifts,'date'),pain:painEntries(),meds:group(S.medlog,'date'),sex:group(S.sexlog,'date'),bowel:group(S.bowel,'date')}}
 function expDaysWithData(range,anchor,sel){
   const {dates}=rangeInfo(range,anchor),ctx=expCtx();
   return dates.filter(d=>expDay(d,sel,ctx).some(x=>x[1]!==''&&x[1]!=null)).length;
@@ -1484,6 +1490,7 @@ function buildExport(range,anchor,sel,fmt){
   }
   if(sel.cycle){const ps=S.periods.filter(p=>p.start>=from&&p.start<=to);L.push('## Cycle',`- Periods started: ${ps.length}${ps.length?' ('+ps.map(p=>p.start).join(', ')+')':''}`,`- Average cycle ${CM.avgLen} days`,'')}
   if(sel.meds){const ml=S.medlog.filter(x=>x.date>=from&&x.date<=to),c={};ml.forEach(x=>(c[x.name]=c[x.name]||[]).push(x));L.push('## Medication taken');if(!ml.length)L.push('- None logged');Object.keys(c).forEach(k=>L.push(`- ${k}: ${c[k].length} dose${c[k].length===1?'':'s'}`));L.push('');}
+  if(sel.bowel){const bl=S.bowel.filter(x=>x.date>=from&&x.date<=to);L.push('## Bowel movements');if(!bl.length)L.push('- None logged');else{const n=Math.round((new Date(to)-new Date(from))/864e5)+1;L.push(`- ${bl.length} in total, about ${(bl.length/n).toFixed(1)} a day`);bl.sort((a,b)=>(a.date+(a.time||''))<(b.date+(b.time||''))?-1:1).forEach(b=>L.push(`- ${b.date}${b.time?' '+b.time:''}${b.type?', type '+b.type:''}${b.effort?', '+b.effort.toLowerCase():''}${b.note?', '+b.note:''}`))}L.push('');}
   if(sel.sex){const sl=S.sexlog.filter(x=>x.date>=from&&x.date<=to);L.push('## Sex and protection');if(!sl.length)L.push('- None logged');sl.sort((a,b)=>a.date<b.date?-1:1).forEach(l=>L.push(`- ${l.date}: protection ${protTxt(l)}`));L.push('');}
   if(sel.contra){L.push('## Contraception');if(!S.contra.length)L.push('- None logged');S.contra.forEach(m=>L.push(`- ${m.method}${m.type?' ('+m.type+')':''}: from ${m.start}${m.end?' to '+m.end:' (current)'}${m.due?', due '+m.due:''}`));L.push('');}
   if(sel.notes){const nt=S.notes.filter(n=>n.date>=from&&n.date<=to);L.push('## Notes');if(!nt.length&&!days.some(x=>x.diaryNote))L.push('- None');nt.forEach(n=>L.push(`- ${n.date} ${n.title||''}: ${n.body||''}`));dates.forEach(d=>{const x=getDay(d).diaryNote;if(x)L.push(`- ${d} day note: ${x}`)});L.push('')}
@@ -1771,6 +1778,40 @@ function contraInjectionToday(){
   const m=S.contra.find(x=>!x.end&&x.method==='Injection');if(!m)return;
   const old={start:m.start,due:m.due};m.start=today();m.due=addDays(m.start,84);save();render();
   toast('Injection logged. Next due '+fmtD(m.due,{day:'numeric',month:'short'})+'.',{action:'Undo',fn:()=>{m.start=old.start;m.due=old.due;save();render()}});
+}
+
+/* ================= bowel tracker (above Symptoms) ================= */
+const BRISTOL=['1 · Hard lumps','2 · Lumpy','3 · Cracked','4 · Smooth','5 · Soft blobs','6 · Mushy','7 · Watery'];
+const BEFFORT=['Came out easy','Normal','Had to push','Strained a lot'];
+const bowelOn=()=>T('bowel');
+const bowelDay=d=>S.bowel.filter(x=>x.date===d).sort((a,b)=>(a.time||'')<(b.time||'')?-1:1);
+const bowelType=b=>b.type?BRISTOL[+b.type-1]||'':'';
+const tmin=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?(+m[1])*60+(+m[2]):null};
+const minT=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.round(m%60)).padStart(2,'0');
+function bowelStats(d){
+  const days=[0,1,2,3,4,5,6].map(i=>addDays(d,-i)),w=S.bowel.filter(x=>days.includes(x.date));
+  const all=S.bowel.filter(x=>x.date<=d&&x.date>addDays(d,-30)),ts=all.map(x=>tmin(x.time)).filter(x=>x!=null).sort((a,b)=>a-b);
+  return {week:w.length,avg:w.length/7,usual:ts.length>=3?minT(ts[Math.floor(ts.length/2)]):null}
+}
+function bowelCard(d){
+  if(!bowelOn())return '';
+  const list=bowelDay(d),st=bowelStats(d);
+  const rows=list.length?`<div class="list">${list.map(b=>`<button class="item" data-act="edit-bowel" data-id="${b.id}"><span class="item-main"><b>${b.time?esc(b.time):'No time'}</b><small>${[bowelType(b),b.effort&&esc(b.effort),b.note&&esc(b.note)].filter(Boolean).join(' · ')||'Tap to add details'}</small></span></button>`).join('')}</div>`:'';
+  return card('Bowel movements',`<div class="big"><b>${list.length}</b><span>${list.length===1?'time':'times'} ${d===today()?'today':'this day'}</span></div>${rows}<div class="btnrow"><button class="btn primary" data-act="bowel-now" data-d="${d}">${ic('plus')} Log now</button><button class="btn" data-act="add-bowel" data-d="${d}">Add with details</button></div><small class="muted">Last 7 days: ${st.week} in total, about ${n1(st.avg)} a day.${st.usual?' Usual time: around '+st.usual+'.':''}</small>`)
+}
+function openBowelSheet(id,date){
+  const b=id?S.bowel.find(x=>x.id===id):null,v=b||{date:date||ui.date||today(),time:nowTime(),type:null,effort:'',note:''};
+  openSheet({title:b?'Edit bowel movement':'Log bowel movement',
+    html:`<div class="fields"><div class="field"><label for="bw-d">Day</label><input id="bw-d" name="date" type="date" value="${v.date}"></div><div class="field"><label for="bw-t">Time</label><input id="bw-t" name="time" type="time" value="${esc(v.time||'')}"></div></div>
+    <div class="field"><span class="lbl">Type (optional)</span>${radios('btype',BRISTOL,v.type?BRISTOL[+v.type-1]:'')}<small>Bristol stool scale: 1 and 2 are hard, 3 to 5 are usually normal, 6 and 7 are loose.</small></div>
+    <div class="field"><span class="lbl">How much effort (optional)</span>${radios('beffort',BEFFORT,v.effort||'')}</div>
+    <div class="field"><label for="bw-n">Note</label><input id="bw-n" name="note" type="text" value="${esc(v.note||'')}" placeholder="Optional"></div>`,
+    onDelete:b?()=>removeItem('bowel',id,'Entry'):null,
+    onSubmit(f){
+      const ty=f.querySelector('input[name=btype]:checked'),ef=f.querySelector('input[name=beffort]:checked'),rec={id:b?b.id:uid(),date:fval(f,'date')||v.date,time:fval(f,'time'),type:ty?BRISTOL.indexOf(ty.value)+1:null,effort:ef?ef.value:'',note:fval(f,'note').trim()};
+      if(b)Object.assign(b,rec);else S.bowel.push(rec);
+      save();closeSheet();render();
+    }});
 }
 
 /* ================= exercise calories (estimate) ================= */
@@ -2204,7 +2245,7 @@ function openTimerSheet(){
     <small>The timer keeps your screen awake and plays a short chime when it ends, asking your music to dip rather than stop. Phones decide how other audio is handled, so on some devices music may pause briefly. Keep Fern open while it runs.</small>`});
 }
 const trackCard=()=>{
-  const L=[['cycle','Period and cycle','Cycle tab, predictions and calendar'],['rag','Diet colours (red, amber, green)','Off: just calories against one daily goal'],['water','Water',''],['steps','Steps',''],['mood','Mood',''],['symptoms','Symptoms',''],['contra','Contraception','Long term methods in the Cycle tab'],['sex','Sex tracker','Private log in the Cycle tab'],['meds','Medication','Meds tab, doses and food diary'],['exercise','Exercise and strength','Exercise tab, workouts and timer'],['body','Body','Weight, photos and measurements']];
+  const L=[['cycle','Period and cycle','Cycle tab, predictions and calendar'],['rag','Diet colours (red, amber, green)','Off: just calories against one daily goal'],['water','Water',''],['steps','Steps',''],['mood','Mood',''],['symptoms','Symptoms',''],['bowel','Bowel movements','Time and how often, above Symptoms'],['contra','Contraception','Long term methods in the Cycle tab'],['sex','Sex tracker','Private log in the Cycle tab'],['meds','Medication','Meds tab, doses and food diary'],['exercise','Exercise and strength','Exercise tab, workouts and timer'],['body','Body','Weight, photos and measurements']];
   return `<section class="card"><h3>What you track</h3><p class="muted" style="margin:0">Turn off anything you do not want to see. Your entries are kept, and come back if you turn it on again. Calories and food are always on.</p><div class="list">${L.map(([k,l,s])=>`<button type="button" class="item" role="switch" aria-checked="${T(k)}" data-act="track-toggle" data-k="${k}"><span class="item-main"><b>${l}</b>${s?`<small>${s}</small>`:''}</span><span class="switch ${T(k)?'on':''}" aria-hidden="true"></span></button>`).join('')}<button type="button" class="item" role="switch" aria-checked="${!!S.settings.exSubDefault}" data-act="exsub-default"><span class="item-main"><b>Take exercise calories off my day</b><small>Subtracts the estimated calories burned from what you ate. You can still change it on any day.</small></span><span class="switch ${S.settings.exSubDefault?'on':''}" aria-hidden="true"></span></button></div></section>`;
 };
 setInterval(()=>document.querySelectorAll('[data-clock]').forEach(e=>{e.textContent=fmtClock(Date.now()-(+e.dataset.clock))}),1000);
@@ -2908,6 +2949,9 @@ const ACT={
   'add-contra':()=>openContraSheet(),
   'edit-contra':t=>openContraSheet(t.dataset.id),
   'contra-inj':()=>contraInjectionToday(),
+  'bowel-now':t=>{S.bowel.push({id:uid(),date:t.dataset.d||ui.date,time:nowTime(),type:null,note:''});save();render();toast('Logged. Tap it to add details.')},
+  'add-bowel':t=>openBowelSheet(null,t.dataset.d),
+  'edit-bowel':t=>openBowelSheet(t.dataset.id),
   'add-sex':()=>openSexSheet(),
   'edit-sex':t=>openSexSheet(t.dataset.id),
   'dose-group':t=>openDoseGroup(t.dataset.d,t.dataset.t),
