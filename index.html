@@ -422,7 +422,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="09Dec-0853";
+const BUILD="09Dec-0900";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -707,6 +707,51 @@ function loadSample(){
   d.notes=[{id:uid(),date:addDays(T,-2),title:'Goal for December',body:'Walk 8k steps most days, keep the diet mostly green, and weigh in on Mondays.',pinned:true},{id:uid(),date:addDays(T,-9),title:'Questions for the GP',body:'Ask about the afternoon energy dips and the bloating after wheat.',pinned:false}];
   d.reminders=[{id:uid(),label:'Log breakfast',time:'08:30',days:[0,1,2,3,4,5,6],on:true},{id:uid(),label:'Drink water',time:'11:00',days:[0,1,2,3,4,5,6],on:true},{id:uid(),label:'Monday weigh-in',time:'07:00',days:[0],on:true}];
   S=d;save();
+}
+
+/* ================= reminder schedule (custom recurrence) ================= */
+const REM_UNITS=[['day','day'],['week','week'],['month','month'],['year','year']];
+const REM_ORD=['first','second','third','fourth','last'];
+function remRec(r){
+  if(r.rec)return r.rec;
+  const f=r.freq||'weekly';
+  if(f==='monthly')return {every:1,unit:'month',mode:'dom',days:[],end:{type:'never'}};
+  return {every:f==='biweekly'?2:1,unit:'week',days:r.days||[],end:{type:'never'}};
+}
+const _rU=x=>Date.UTC(+x.slice(0,4),+x.slice(5,7)-1,+x.slice(8,10)),_rD=x=>Math.floor(_rU(x)/864e5),_rW=x=>(_rD(x)+3)%7;
+const _rLast=x=>new Date(Date.UTC(+x.slice(0,4),+x.slice(5,7),0)).getUTCDate();
+function remMatch(c,s,ds){
+  const n=Math.max(1,+c.every||1),sd=+s.slice(8),dd=+ds.slice(8);
+  const md=(+ds.slice(0,4)-+s.slice(0,4))*12+(+ds.slice(5,7)-+s.slice(5,7));
+  if(c.unit==='day')return (_rD(ds)-_rD(s))%n===0;
+  if(c.unit==='week'){const days=c.days&&c.days.length?c.days:[_rW(s)],wk=x=>(_rD(x)-_rW(x))/7;return days.includes(_rW(ds))&&(wk(ds)-wk(s))%n===0}
+  if(c.unit==='month'){
+    if(md%n!==0)return false;
+    if(c.mode==='nth'){const k=remNth(s);return _rW(ds)===_rW(s)&&(k===5?dd+7>_rLast(ds):Math.ceil(dd/7)===k)}
+    return dd===Math.min(sd,_rLast(ds));
+  }
+  if(c.unit==='year')return md%(12*n)===0&&+ds.slice(5,7)===+s.slice(5,7)&&dd===Math.min(sd,_rLast(ds));
+  return false;
+}
+function remDue(r,ds){
+  const c=remRec(r),s=r.start||ds;
+  if(ds<s||!remMatch(c,s,ds))return false;
+  const e=c.end||{type:'never'};
+  if(e.type==='on')return !e.date||ds<=e.date;
+  if(e.type==='after'){let k=0;const a=_rD(s),b=_rD(ds);for(let d=a;d<=b&&k<=(+e.count||1);d++){const x=new Date(d*864e5).toISOString().slice(0,10);if(remMatch(c,s,x))k++}return k<=(+e.count||1)}
+  return true;
+}
+function remNth(s){const sd=+s.slice(8),k=Math.ceil(sd/7);return sd+7>_rLast(s)?5:k}
+function remDesc(r){
+  const c=remRec(r),n=Math.max(1,+c.every||1),s=r.start||'',days=c.days||[];
+  let t;
+  if(c.unit==='day')t=n===1?'Every day':`Every ${n} days`;
+  else if(c.unit==='week'){const d=days.length===7?'':' on '+days.map(i=>DOW[i]).join(', ');t=n===1?(days.length===7?'Every day':'Every week'+d):`Every ${n} weeks`+d}
+  else if(c.unit==='month'){const w=n===1?'Every month':`Every ${n} months`;t=c.mode==='nth'&&s?`${w} on the ${REM_ORD[remNth(s)-1]} ${DOW[_rW(s)]}`:`${w} on day ${+s.slice(8)||1}`+((+s.slice(8)>28)?' (or the last day)':'')}
+  else t=(n===1?'Every year':`Every ${n} years`)+(s?` on ${+s.slice(8)} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+s.slice(5,7)-1]}`:'');
+  const e=c.end||{};
+  if(e.type==='on'&&e.date)t+=', until '+e.date;else if(e.type==='after')t+=`, ${e.count} time${+e.count===1?'':'s'}`;
+  return t;
 }
 
 /* Built-in generic food library. Values are per 100 g and are typical averages, so brands will differ.
@@ -996,7 +1041,7 @@ function viewToday(){
   if(T('exercise'))h+=`<button class="card tint-lilac" data-act="goto-move"><div class="tile-h"><span class="ico">${ic('run')}</span><h3>Exercise</h3></div><div style="display:flex;gap:12px;align-items:flex-end"><div class="big" style="flex:1"><b>${n0(exMin)}</b><span>min</span></div>${ex.length?`<div class="big" style="flex:1;justify-content:flex-end;text-align:right"><b>~${n0(exBurnDay(d))}</b><span>kcal burned (est.)</span></div>`:''}</div>${bar(exMin/exGoalD(d)*100)}<small>Today: ${n0(exMin)} of ${n0(exGoalD(d))} min goal${exWorkoutDay(d)?' (workout day)':''}. This week: ${n0(exWeekMin(d))} of ${n0(exGoalW())} min.</small><small>${ex.length?ex.map(e=>esc(e.type)).join(', '):'None logged. Tap to add.'}</small></button>`;
   if(d===today()){
     const dow=(new Date().getDay()+6)%7;
-    const rs=S.reminders.filter(r=>r.on&&(r.days||[]).includes(dow)).sort((a,b)=>a.time<b.time?-1:1);
+    const rs=S.reminders.filter(r=>r.on&&remDue(r,today())).sort((a,b)=>a.time<b.time?-1:1);
     if(rs.length)h+=card('Reminders today',`<div class="chips">${rs.map(r=>`<span class="tag">${ic('bell',14)} ${esc(r.time)} ${esc(r.label)}</span>`).join('')}</div>`,`<button class="link" data-act="more-go" data-v="reminders">Edit</button>`);
   }
   h+=`<div class="btnrow"><button class="btn" data-act="quick-note">${ic('note')} Add a note</button><button class="btn" data-act="export-day">${ic('down')} Export this day</button></div>`;
@@ -1297,7 +1342,7 @@ function viewMore(){
     return back+pageHead('Reminders','Gentle nudges through your day')+`<div class="row"><button class="btn" data-act="rem-test">Preview a reminder</button><span class="grow"></span><button class="btn primary" data-act="add-reminder">${ic('plus')} New</button></div>
       <div class="notice">Reminders appear while Fern is open in a tab or app window. ${canN?(Notification.permission==='granted'?'Phone and desktop alerts are on.':`<button class="link" data-act="notif-perm">Allow alerts</button> to also get a system notification.`):''}</div>
       ${pushCard()}
-      ${S.reminders.length?`<section class="card"><div class="list">${[...S.reminders].sort((a,b)=>a.time<b.time?-1:1).map(r=>`<div class="item"><label class="opt" title="Turn on or off"><input type="checkbox" data-toggle-rem="${r.id}" ${r.on?'checked':''} aria-label="Enable ${esc(r.label)}"><span>${r.on?'On':'Off'}</span></label><button class="item-main" style="background:none;border:0;text-align:left;padding:0" data-act="edit-reminder" data-id="${r.id}"><b>${esc(r.time)} · ${esc(r.label)}</b><small>${r.days.length===7?'Every day':r.days.map(i=>DOW[i]).join(', ')}</small></button></div>`).join('')}</div></section>`:'<div class="empty">No reminders yet.</div>'}
+      ${S.reminders.length?`<section class="card"><div class="list">${[...S.reminders].sort((a,b)=>a.time<b.time?-1:1).map(r=>`<div class="item"><label class="opt" title="Turn on or off"><input type="checkbox" data-toggle-rem="${r.id}" ${r.on?'checked':''} aria-label="Enable ${esc(r.label)}"><span>${r.on?'On':'Off'}</span></label><button class="item-main" style="background:none;border:0;text-align:left;padding:0" data-act="edit-reminder" data-id="${r.id}"><b>${esc(r.time)} · ${esc(r.label)}</b><small>${esc(remDesc(r))}</small></button></div>`).join('')}</div></section>`:'<div class="empty">No reminders yet.</div>'}
       <section class="card"><h3>Quick add</h3><div class="chips">${presets.map((p,i)=>`<button class="chip" data-act="preset-rem" data-i="${i}">${esc(p[0])} · ${p[1]}</button>`).join('')}</div></section>`;
   }
   /* settings */
@@ -2308,7 +2353,7 @@ const pushFlag=v=>{try{v?localStorage.setItem('fern-push','1'):localStorage.remo
 async function pushReg(){try{return await navigator.serviceWorker.ready}catch(e){return null}}
 function pushPayload(sub){
   const tz=(Intl.DateTimeFormat().resolvedOptions()||{}).timeZone||'UTC';
-  return {endpoint:sub.endpoint,sub:sub.toJSON(),tz,reminders:S.reminders.map(r=>({id:r.id,label:r.label,time:r.time,days:r.days||[],on:!!r.on}))};
+  return {endpoint:sub.endpoint,sub:sub.toJSON(),tz,reminders:S.reminders.map(r=>({id:r.id,label:r.label,time:r.time,days:r.days||[],freq:r.freq||'',start:r.start||'',rec:r.rec||null,on:!!r.on}))};
 }
 async function pushSave(sub){
   const row=pushPayload(sub),h=JSON.stringify([row.tz,row.reminders,row.endpoint]);
@@ -2811,13 +2856,37 @@ function openNoteSheet(id,presetBody){
 function openReminderSheet(id,preset){
   const r=id?S.reminders.find(x=>x.id===id):null;
   const v=r||preset||{label:'',time:'08:00',days:[0,1,2,3,4,5,6],on:true};
+  const c=remRec(v),st=v.start||today(),e=c.end||{type:'never'};
+  const ENDS=[['never','Never'],['on','On a date'],['after','After a number of times']];
   openSheet({title:r?'Edit reminder':'New reminder',
-    html:`<div class="field"><label for="r-l">Reminder</label><input id="r-l" name="label" type="text" value="${esc(v.label)}" placeholder="e.g. Drink water"></div><div class="field"><label for="r-t">Time</label><input id="r-t" name="time" type="time" value="${esc(v.time)}"></div><div class="field"><span class="lbl">Repeat on</span><div class="opts">${DOW.map((l,i)=>`<label class="opt"><input type="checkbox" name="days" value="${i}" ${v.days.includes(i)?'checked':''}><span>${l}</span></label>`).join('')}</div></div>`,
+    html:`<div class="field"><label for="r-l">Reminder</label><input id="r-l" name="label" type="text" value="${esc(v.label)}" placeholder="e.g. Drink water"></div>
+    <div class="fields"><div class="field"><label for="r-t">Time</label><input id="r-t" name="time" type="time" value="${esc(v.time)}"></div><div class="field"><label for="r-s">Starts</label><input id="r-s" name="start" type="date" value="${st}"></div></div>
+    <div class="field"><span class="lbl">Repeat every</span><div class="fields"><div class="field"><input id="r-n" name="every" type="number" inputmode="numeric" min="1" max="99" value="${+c.every||1}" aria-label="Repeat every"></div><div class="field"><select name="unit" aria-label="Unit">${REM_UNITS.map(u=>`<option value="${u[0]}" ${c.unit===u[0]?'selected':''}>${u[1]}</option>`).join('')}</select></div></div></div>
+    <div class="field" id="r-days"><span class="lbl">Repeat on</span><div class="opts">${DOW.map((l,i)=>`<label class="opt"><input type="checkbox" name="days" value="${i}" ${(c.days&&c.days.length?c.days:v.days||[]).includes(i)?'checked':''}><span>${l}</span></label>`).join('')}</div></div>
+    <div class="field" id="r-mode"><label for="r-m">Monthly on</label><select id="r-m" name="mode"></select></div>
+    <div class="field"><span class="lbl">Ends</span>${radios('endt',ENDS.map(x=>x[1]),(ENDS.find(x=>x[0]===e.type)||ENDS[0])[1])}
+      <div class="fields" style="margin-top:8px"><div class="field"><label for="r-ed">On</label><input id="r-ed" name="endd" type="date" value="${esc(e.date||addDays(st,365))}"></div><div class="field"><label for="r-ec">After (times)</label><input id="r-ec" name="endc" type="number" inputmode="numeric" min="1" max="999" value="${+e.count||10}"></div></div></div>`,
+    onOpen(root){
+      const q=s=>root.querySelector(s),unit=()=>q('select[name=unit]').value,endk=()=>(ENDS.find(x=>x[1]===(q('input[name=endt]:checked')||{}).value)||ENDS[0])[0];
+      const fillMode=()=>{const s=q('#r-s').value||today(),sel=q('#r-m'),keep=sel.value||c.mode||'dom',k=remNth(s);
+        sel.innerHTML=`<option value="dom">Day ${+s.slice(8)}${+s.slice(8)>28?' (or the last day)':''}</option><option value="nth">The ${REM_ORD[k-1]} ${DOW[_rW(s)]}</option>`;sel.value=keep}
+      const upd=()=>{q('#r-days').style.display=unit()==='week'?'':'none';q('#r-mode').style.display=unit()==='month'?'':'none';
+        q('#r-ed').closest('.field').style.opacity=endk()==='on'?1:.4;q('#r-ec').closest('.field').style.opacity=endk()==='after'?1:.4};
+      ['select[name=unit]','input[name=endt]','#r-s'].forEach(s=>root.querySelectorAll(s).forEach(x=>x.addEventListener('change',()=>{fillMode();upd()})));
+      fillMode();upd();
+    },
     onDelete:r?()=>removeItem('reminders',id,'Reminder'):null,
     onSubmit(f){
-      const label=fval(f,'label').trim(),time=fval(f,'time'),days=fchecked(f,'days').map(Number);
-      if(!label){toast('Name the reminder.');return}if(!time){toast('Pick a time.');return}if(!days.length){toast('Pick at least one day.');return}
-      if(r)Object.assign(r,{label,time,days});else S.reminders.push({id:uid(),label,time,days,on:true});
+      const label=fval(f,'label').trim(),time=fval(f,'time'),start=fval(f,'start')||today(),unit=fval(f,'unit')||'week',every=Math.max(1,Math.min(99,Math.round(toNum(fval(f,'every'))||1)));
+      const et=(ENDS.find(x=>x[1]===(f.querySelector('input[name=endt]:checked')||{}).value)||ENDS[0])[0];
+      let days=fchecked(f,'days').map(Number);
+      if(!label){toast('Name the reminder.');return}if(!time){toast('Pick a time.');return}
+      if(unit==='week'&&!days.length){toast('Pick at least one day.');return}
+      const end={type:et};if(et==='on'){end.date=fval(f,'endd');if(!end.date||end.date<start){toast('Pick an end date after the start.');return}}
+      if(et==='after')end.count=Math.max(1,Math.round(toNum(fval(f,'endc'))||1));
+      const rec={every,unit,days:unit==='week'?days:[],mode:unit==='month'?(fval(f,'mode')||'dom'):'dom',end};
+      const o={label,time,start,rec,days:unit==='week'?days:[0,1,2,3,4,5,6]};
+      if(r){Object.assign(r,o);delete r.freq;delete r.last}else S.reminders.push(Object.assign({id:uid(),on:true},o));
       save();closeSheet();render();
     }});
 }
@@ -3051,7 +3120,7 @@ function showReminder(label,tag){
 function checkReminders(){
   const now=new Date(),nm=now.getHours()*60+now.getMinutes(),dow=(now.getDay()+6)%7,td=today();let ch=false;
   S.reminders.forEach(r=>{
-    if(!r.on||!(r.days||[]).includes(dow))return;
+    if(!r.on||!remDue(r,td))return;
     const rm=+r.time.slice(0,2)*60+ +r.time.slice(3),late=nm-rm;
     if(late<0||late>5)return;
     const key=td+' '+r.time;if(r.last===key)return;
