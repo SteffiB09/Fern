@@ -422,7 +422,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="09Dec-0900";
+const BUILD="09Dec-0925";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -734,6 +734,7 @@ function remMatch(c,s,ds){
   return false;
 }
 function remDue(r,ds){
+  if(r.ph)return remPhaseDue(r,ds);
   const c=remRec(r),s=r.start||ds;
   if(ds<s||!remMatch(c,s,ds))return false;
   const e=c.end||{type:'never'};
@@ -743,6 +744,7 @@ function remDue(r,ds){
 }
 function remNth(s){const sd=+s.slice(8),k=Math.ceil(sd/7);return sd+7>_rLast(s)?5:k}
 function remDesc(r){
+  if(r.ph)return remPhaseDesc(r);
   const c=remRec(r),n=Math.max(1,+c.every||1),s=r.start||'',days=c.days||[];
   let t;
   if(c.unit==='day')t=n===1?'Every day':`Every ${n} days`;
@@ -753,6 +755,63 @@ function remDesc(r){
   if(e.type==='on'&&e.date)t+=', until '+e.date;else if(e.type==='after')t+=`, ${e.count} time${+e.count===1?'':'s'}`;
   return t;
 }
+
+/* ================= reminders that follow the menstrual cycle ================= */
+const PH_OPTS=[['menstrual','Period'],['follicular','Follicular'],['ovulation','Ovulation'],['luteal','Luteal']];
+const phLabel=k=>(PH_OPTS.find(x=>x[0]===k)||[0,k])[1];
+function _phDayOk(g,p,ds){return p.phase===g.phase&&(+g.dow===(_rW(ds)))&&(!g.from||p.cd>=+g.from)&&(!g.to||p.cd<=+g.to)}
+function _cycOrd(s){const st=CM.starts;let i=st.indexOf(s);if(i<0&&st.length){i=st.length-1+Math.round(diffDays(s,st[st.length-1])/(CM.avgLen||28))}return i}
+const _n0={};
+function remPhaseDue(r,ds){
+  if(!remPhaseBase(r,ds))return false;
+  const g=r.ph,ev=Math.max(1,+g.every||1),e=g.end||{type:'never'};
+  if(e.type==='on'&&e.date&&ds>e.date)return false;
+  if(ev===1&&e.type!=='after')return true;
+  const p=phaseFor(ds),n=_cycOrd(addDays(ds,-(p.cd-1))),anchor=r.start||ds,key=r.id+'|'+anchor+'|'+CM.starts.join()+'|'+CM.avgLen+'|'+JSON.stringify(g);
+  if(!(key in _n0)){let f=null;for(let k=0;k<200&&!f;k++){const d=addDays(anchor,k);if(phaseFor(d)&&remPhaseBase(r,d))f=d}const q=f&&phaseFor(f);_n0[key]=q?_cycOrd(addDays(f,-(q.cd-1))):null}
+  const n0=_n0[key];if(n0==null||n<n0||(n-n0)%ev!==0)return false;
+  if(e.type==='after'&&(n-n0)/ev+1>(+e.count||1))return false;
+  return true;
+}
+function remPhaseBase(r,ds){
+  const g=r.ph,p=phaseFor(ds);if(!g||!p)return false;
+  if(g.kind==='start'){
+    if(!(g.phases||[]).includes(p.phase))return false;
+    if(p.cd===1)return true;
+    const q=phaseFor(addDays(ds,-1));return !!q&&q.phase!==p.phase;
+  }
+  if(g.kind==='cd')return p.cd===+g.day;
+  if(g.kind==='phday'){if(p.phase!==g.phase)return false;let n=1;for(let k=1;k<p.cd;k++){const q=phaseFor(addDays(ds,-k));if(!q||q.phase!==p.phase)break;n++}return n===+g.n}
+  if(g.kind==='range'){
+    if(_rW(ds)!==+g.dow)return false;
+    const s=addDays(ds,-(p.cd-1)),lo=addDays(s,(+g.from||1)-1),hi=addDays(s,(+g.to||+g.from||1)-1);
+    if(ds>=lo&&ds<=hi){for(let k=1;k<=7;k++){const e=addDays(ds,-k);if(e<lo)break;if(_rW(e)===+g.dow)return false}return true}
+    if(g.closest===false)return false;
+    let best=null,bd=1e9;
+    for(let d=addDays(lo,-6);d<=addDays(hi,6);d=addDays(d,1)){if(d<s||_rW(d)!==+g.dow)continue;const dist=d<lo?diffDays(lo,d):diffDays(d,hi);if(dist<bd){bd=dist;best=d}}
+    return best===ds;
+  }
+  if(!_phDayOk(g,p,ds))return false;
+  if(g.once!==false){for(let k=p.cd-1;k>=1;k--){const e=addDays(ds,-k),q=phaseFor(e);if(q&&_phDayOk(g,q,e))return false}}
+  return true;
+}
+function remPhaseDates(r,n){const t=today(),o=[];for(let i=0;i<=(n||90);i++){const d=addDays(t,i);if(remPhaseDue(r,d))o.push(d)}return o}
+function remNext(r){const t=today();for(let i=0;i<=120;i++){const d=addDays(t,i);if(remDue(r,d))return d}return null}
+function remPhaseDesc(r){
+  const g=r.ph;let t;
+  if(g.kind==='start'){const ps=g.phases||[];t=ps.length===4?'At the start of every new phase':'At the start of: '+ps.map(phLabel).join(', ')}
+  else if(g.kind==='cd')t=`On cycle day ${g.day}`;
+  else if(g.kind==='phday')t=`On day ${g.n} of the ${phLabel(g.phase).toLowerCase()} phase`;
+  else if(g.kind==='range')t=`${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][+g.dow]} between cycle days ${g.from||1} and ${g.to||g.from||1}`+(g.closest!==false?', or the closest one':'');
+  else{t=`${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][+g.dow]} in the ${phLabel(g.phase).toLowerCase()} phase`+(g.from||g.to?`, cycle days ${g.from||1} to ${g.to||'end'}`:'')+(g.once!==false?', first one each cycle':'')}
+  const n=remNext(r);
+  const ev=Math.max(1,+g.every||1),en=g.end||{};
+  if(ev>1)t+=`, every ${ev===2?'other':ev+'th'} cycle`;
+  if(en.type==='on'&&en.date)t+=', until '+en.date;else if(en.type==='after')t+=`, ${en.count} time${+en.count===1?'':'s'}`;
+  return t+(n?'. Next: '+fmtD(n,{weekday:'short',day:'numeric',month:'short'}):'. Log a period start so Fern can predict phases')
+}
+const REM_PRESETS=[['Log breakfast','08:30',[0,1,2,3,4,5,6]],['Drink water','11:00',[0,1,2,3,4,5,6]],['Log dinner','19:00',[0,1,2,3,4,5,6]],['Weigh-in','07:00',[0]],['Progress photo','08:00',[6]],['Take measurements','08:00',[6]],
+  ['New phase','08:00',[0,1,2,3,4,5,6],{kind:'start',phases:['menstrual','follicular','ovulation','luteal']}],['Weigh-in, cycle days 6 to 10','07:00',[0,1,2,3,4,5,6],{kind:'range',dow:6,from:6,to:10,closest:true}],['Blood test, cycle day 3','08:00',[0,1,2,3,4,5,6],{kind:'cd',day:3}]];
 
 /* Built-in generic food library. Values are per 100 g and are typical averages, so brands will differ.
    Format: name | kcal | protein g | carbs g | fat g | serving label | serving grams */
@@ -1338,7 +1397,7 @@ function viewMore(){
   }
   if(s==='reminders'){
     const canN=typeof Notification!=='undefined';
-    const presets=[['Log breakfast','08:30',[0,1,2,3,4,5,6]],['Drink water','11:00',[0,1,2,3,4,5,6]],['Log dinner','19:00',[0,1,2,3,4,5,6]],['Weigh-in','07:00',[0]],['Progress photo','08:00',[6]],['Take measurements','08:00',[6]]];
+    const presets=REM_PRESETS;
     return back+pageHead('Reminders','Gentle nudges through your day')+`<div class="row"><button class="btn" data-act="rem-test">Preview a reminder</button><span class="grow"></span><button class="btn primary" data-act="add-reminder">${ic('plus')} New</button></div>
       <div class="notice">Reminders appear while Fern is open in a tab or app window. ${canN?(Notification.permission==='granted'?'Phone and desktop alerts are on.':`<button class="link" data-act="notif-perm">Allow alerts</button> to also get a system notification.`):''}</div>
       ${pushCard()}
@@ -2353,7 +2412,7 @@ const pushFlag=v=>{try{v?localStorage.setItem('fern-push','1'):localStorage.remo
 async function pushReg(){try{return await navigator.serviceWorker.ready}catch(e){return null}}
 function pushPayload(sub){
   const tz=(Intl.DateTimeFormat().resolvedOptions()||{}).timeZone||'UTC';
-  return {endpoint:sub.endpoint,sub:sub.toJSON(),tz,reminders:S.reminders.map(r=>({id:r.id,label:r.label,time:r.time,days:r.days||[],freq:r.freq||'',start:r.start||'',rec:r.rec||null,on:!!r.on}))};
+  return {endpoint:sub.endpoint,sub:sub.toJSON(),tz,reminders:S.reminders.map(r=>({id:r.id,label:r.label,time:r.time,days:r.days||[],freq:r.freq||'',start:r.start||'',rec:r.rec||null,dates:r.ph?remPhaseDates(r,90):undefined,on:!!r.on}))};
 }
 async function pushSave(sub){
   const row=pushPayload(sub),h=JSON.stringify([row.tz,row.reminders,row.endpoint]);
@@ -2856,37 +2915,72 @@ function openNoteSheet(id,presetBody){
 function openReminderSheet(id,preset){
   const r=id?S.reminders.find(x=>x.id===id):null;
   const v=r||preset||{label:'',time:'08:00',days:[0,1,2,3,4,5,6],on:true};
-  const c=remRec(v),st=v.start||today(),e=c.end||{type:'never'};
-  const ENDS=[['never','Never'],['on','On a date'],['after','After a number of times']];
+  const c=remRec(v),st=v.start||today(),e=c.end||{type:'never'},g=v.ph||{kind:'start',phases:PH_OPTS.map(x=>x[0]),phase:'follicular',dow:6,from:'',to:'',once:true};
+  const ENDS=[['never','Never'],['on','On a date'],['after','After a number of times']],TYPES=['On a schedule','Follows my cycle'],KINDS=[['start','At the start of each phase'],['cd','On a cycle day'],['phday','On a day within a phase'],['range','On a day between cycle days']];
+  const FD=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   openSheet({title:r?'Edit reminder':'New reminder',
     html:`<div class="field"><label for="r-l">Reminder</label><input id="r-l" name="label" type="text" value="${esc(v.label)}" placeholder="e.g. Drink water"></div>
-    <div class="fields"><div class="field"><label for="r-t">Time</label><input id="r-t" name="time" type="time" value="${esc(v.time)}"></div><div class="field"><label for="r-s">Starts</label><input id="r-s" name="start" type="date" value="${st}"></div></div>
+    <div class="field"><label for="r-t">Time</label><input id="r-t" name="time" type="time" value="${esc(v.time)}"></div>
+    <div class="field"><span class="lbl">Type</span>${radios('rtype',TYPES,v.ph?TYPES[1]:TYPES[0])}</div>
+    <div id="r-cyc">
+      <div class="field"><span class="lbl">When</span>${radios('ckind',KINDS.map(x=>x[1]),(KINDS.find(x=>x[0]===(g.kind==='day'?'range':g.kind))||KINDS[0])[1])}</div>
+      <div class="field" id="c-start"><span class="lbl">Phases to remind me about</span>${checks('cphases',PH_OPTS.map(x=>x[1]),(g.phases||[]).map(phLabel))}</div>
+      <div id="c-cd" class="field"><label for="c-cdn">Cycle day</label><input id="c-cdn" name="ccd" type="number" inputmode="numeric" min="1" max="60" value="${g.day||3}"><small>Day 1 is the first day of your period.</small></div>
+      <div id="c-phday"><div class="fields"><div class="field"><label for="c-p">Phase</label><select id="c-p" name="cphase">${PH_OPTS.map(x=>`<option value="${x[0]}" ${(g.phase||'follicular')===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="field"><label for="c-pn">Day of the phase</label><input id="c-pn" name="cpn" type="number" inputmode="numeric" min="1" max="30" value="${g.n||1}"></div></div><small>For example day 1 is the first day of the phase.</small></div>
+      <div id="c-range"><div class="field"><label for="c-d">Weekday</label><select id="c-d" name="cdow">${FD.map((n,k)=>`<option value="${k}" ${(g.dow==null?6:+g.dow)===k?'selected':''}>${n}</option>`).join('')}</select></div>
+        <div class="fields"><div class="field"><label for="c-f">Cycle day from</label><input id="c-f" name="cfrom" type="number" inputmode="numeric" min="1" max="60" value="${g.from||6}"></div><div class="field"><label for="c-t">to</label><input id="c-t" name="cto" type="number" inputmode="numeric" min="1" max="60" value="${g.to||10}"></div></div>
+        <label class="opt" style="margin-top:6px"><input type="checkbox" name="cclosest" ${g.closest!==false?'checked':''}><span>If that weekday isn't in the range, use the closest one</span></label></div>
+      <div class="field"><label for="c-ev">Repeat every (cycles)</label><input id="c-ev" name="cevery" type="number" inputmode="numeric" min="1" max="12" value="${+g.every||1}"><small>1 means every cycle, 2 means every other cycle.</small></div>
+      <div class="field"><span class="lbl">Ends</span>${radios('cendt',ENDS.map(x=>x[1]),(ENDS.find(x=>x[0]===((g.end||{}).type||'never'))||ENDS[0])[1])}
+        <div class="fields" style="margin-top:8px"><div class="field"><label for="c-ed">On</label><input id="c-ed" name="cendd" type="date" value="${esc((g.end||{}).date||addDays(today(),365))}"></div><div class="field"><label for="c-ec">After (times)</label><input id="c-ec" name="cendc" type="number" inputmode="numeric" min="1" max="999" value="${+(g.end||{}).count||6}"></div></div></div>
+      <small class="muted">Uses your logged periods to work out your phases, so log the first day of each period. Cycle day 1 is the first day of your period.</small></div>
+    <div id="r-sched">
+    <div class="field"><label for="r-s">Starts</label><input id="r-s" name="start" type="date" value="${st}"></div>
     <div class="field"><span class="lbl">Repeat every</span><div class="fields"><div class="field"><input id="r-n" name="every" type="number" inputmode="numeric" min="1" max="99" value="${+c.every||1}" aria-label="Repeat every"></div><div class="field"><select name="unit" aria-label="Unit">${REM_UNITS.map(u=>`<option value="${u[0]}" ${c.unit===u[0]?'selected':''}>${u[1]}</option>`).join('')}</select></div></div></div>
     <div class="field" id="r-days"><span class="lbl">Repeat on</span><div class="opts">${DOW.map((l,i)=>`<label class="opt"><input type="checkbox" name="days" value="${i}" ${(c.days&&c.days.length?c.days:v.days||[]).includes(i)?'checked':''}><span>${l}</span></label>`).join('')}</div></div>
     <div class="field" id="r-mode"><label for="r-m">Monthly on</label><select id="r-m" name="mode"></select></div>
     <div class="field"><span class="lbl">Ends</span>${radios('endt',ENDS.map(x=>x[1]),(ENDS.find(x=>x[0]===e.type)||ENDS[0])[1])}
-      <div class="fields" style="margin-top:8px"><div class="field"><label for="r-ed">On</label><input id="r-ed" name="endd" type="date" value="${esc(e.date||addDays(st,365))}"></div><div class="field"><label for="r-ec">After (times)</label><input id="r-ec" name="endc" type="number" inputmode="numeric" min="1" max="999" value="${+e.count||10}"></div></div></div>`,
+      <div class="fields" style="margin-top:8px"><div class="field"><label for="r-ed">On</label><input id="r-ed" name="endd" type="date" value="${esc(e.date||addDays(st,365))}"></div><div class="field"><label for="r-ec">After (times)</label><input id="r-ec" name="endc" type="number" inputmode="numeric" min="1" max="999" value="${+e.count||10}"></div></div></div></div>`,
     onOpen(root){
       const q=s=>root.querySelector(s),unit=()=>q('select[name=unit]').value,endk=()=>(ENDS.find(x=>x[1]===(q('input[name=endt]:checked')||{}).value)||ENDS[0])[0];
+      const cyc=()=>(q('input[name=rtype]:checked')||{}).value===TYPES[1],ckind=()=>(KINDS.find(x=>x[1]===(q('input[name=ckind]:checked')||{}).value)||KINDS[0])[0];
       const fillMode=()=>{const s=q('#r-s').value||today(),sel=q('#r-m'),keep=sel.value||c.mode||'dom',k=remNth(s);
-        sel.innerHTML=`<option value="dom">Day ${+s.slice(8)}${+s.slice(8)>28?' (or the last day)':''}</option><option value="nth">The ${REM_ORD[k-1]} ${DOW[_rW(s)]}</option>`;sel.value=keep}
-      const upd=()=>{q('#r-days').style.display=unit()==='week'?'':'none';q('#r-mode').style.display=unit()==='month'?'':'none';
-        q('#r-ed').closest('.field').style.opacity=endk()==='on'?1:.4;q('#r-ec').closest('.field').style.opacity=endk()==='after'?1:.4};
-      ['select[name=unit]','input[name=endt]','#r-s'].forEach(s=>root.querySelectorAll(s).forEach(x=>x.addEventListener('change',()=>{fillMode();upd()})));
+        sel.innerHTML=`<option value="dom">Day ${+s.slice(8)}${+s.slice(8)>28?' (or the last day)':''}</option><option value="nth">The ${REM_ORD[k-1]} ${DOW[_rW(s)]}</option>`;sel.value=keep};
+      const upd=()=>{const cy=cyc();q('#r-cyc').style.display=cy?'':'none';q('#r-sched').style.display=cy?'none':'';
+        q('#c-start').style.display=ckind()==='start'?'':'none';q('#c-cd').style.display=ckind()==='cd'?'':'none';q('#c-phday').style.display=ckind()==='phday'?'':'none';q('#c-range').style.display=ckind()==='range'?'':'none';
+        q('#r-days').style.display=unit()==='week'?'':'none';q('#r-mode').style.display=unit()==='month'?'':'none';
+        q('#r-ed').closest('.field').style.opacity=endk()==='on'?1:.4;q('#r-ec').closest('.field').style.opacity=endk()==='after'?1:.4;const ck=(ENDS.find(x=>x[1]===(q('input[name=cendt]:checked')||{}).value)||ENDS[0])[0];q('#c-ed').closest('.field').style.opacity=ck==='on'?1:.4;q('#c-ec').closest('.field').style.opacity=ck==='after'?1:.4};
+      ['select[name=unit]','input[name=endt]','input[name=rtype]','input[name=ckind]','input[name=cendt]','#r-s'].forEach(s=>root.querySelectorAll(s).forEach(x=>x.addEventListener('change',()=>{fillMode();upd()})));
       fillMode();upd();
     },
     onDelete:r?()=>removeItem('reminders',id,'Reminder'):null,
     onSubmit(f){
-      const label=fval(f,'label').trim(),time=fval(f,'time'),start=fval(f,'start')||today(),unit=fval(f,'unit')||'week',every=Math.max(1,Math.min(99,Math.round(toNum(fval(f,'every'))||1)));
-      const et=(ENDS.find(x=>x[1]===(f.querySelector('input[name=endt]:checked')||{}).value)||ENDS[0])[0];
-      let days=fchecked(f,'days').map(Number);
+      const label=fval(f,'label').trim(),time=fval(f,'time');
       if(!label){toast('Name the reminder.');return}if(!time){toast('Pick a time.');return}
-      if(unit==='week'&&!days.length){toast('Pick at least one day.');return}
-      const end={type:et};if(et==='on'){end.date=fval(f,'endd');if(!end.date||end.date<start){toast('Pick an end date after the start.');return}}
-      if(et==='after')end.count=Math.max(1,Math.round(toNum(fval(f,'endc'))||1));
-      const rec={every,unit,days:unit==='week'?days:[],mode:unit==='month'?(fval(f,'mode')||'dom'):'dom',end};
-      const o={label,time,start,rec,days:unit==='week'?days:[0,1,2,3,4,5,6]};
-      if(r){Object.assign(r,o);delete r.freq;delete r.last}else S.reminders.push(Object.assign({id:uid(),on:true},o));
+      let o;
+      if((f.querySelector('input[name=rtype]:checked')||{}).value===TYPES[1]){
+        const kind=(KINDS.find(x=>x[1]===(f.querySelector('input[name=ckind]:checked')||{}).value)||KINDS[0])[0];
+        let ph;
+        if(kind==='start'){const ps=fchecked(f,'cphases').map(l=>(PH_OPTS.find(x=>x[1]===l)||[])[0]).filter(Boolean);if(!ps.length){toast('Pick at least one phase.');return}ph={kind,phases:ps}}
+        else if(kind==='cd'){const d=Math.round(toNum(fval(f,'ccd'))||0);if(d<1){toast('Enter a cycle day, like 3.');return}ph={kind,day:d}}
+        else if(kind==='phday'){const n=Math.round(toNum(fval(f,'cpn'))||0);if(n<1){toast('Enter which day of the phase, like 1.');return}ph={kind,phase:fval(f,'cphase')||'follicular',n}}
+        else{const fr=Math.round(toNum(fval(f,'cfrom'))||0),to=Math.round(toNum(fval(f,'cto'))||0);if(fr<1||to<fr){toast('Enter the cycle days, like 6 to 10.');return}
+          ph={kind,dow:+fval(f,'cdow'),from:fr,to,closest:!!f.querySelector('input[name=cclosest]:checked')}}
+        const ce=(ENDS.find(x=>x[1]===(f.querySelector('input[name=cendt]:checked')||{}).value)||ENDS[0])[0],end={type:ce};
+        if(ce==='on'){end.date=fval(f,'cendd');if(!end.date||end.date<today()){toast('Pick an end date in the future.');return}}
+        if(ce==='after')end.count=Math.max(1,Math.round(toNum(fval(f,'cendc'))||1));
+        ph.every=Math.max(1,Math.min(12,Math.round(toNum(fval(f,'cevery'))||1)));ph.end=end;
+        o={label,time,ph,days:[0,1,2,3,4,5,6],start:(r&&r.start)||today(),rec:null};
+      }else{
+        const start=fval(f,'start')||today(),unit=fval(f,'unit')||'week',every=Math.max(1,Math.min(99,Math.round(toNum(fval(f,'every'))||1)));
+        const et=(ENDS.find(x=>x[1]===(f.querySelector('input[name=endt]:checked')||{}).value)||ENDS[0])[0];
+        let days=fchecked(f,'days').map(Number);
+        if(unit==='week'&&!days.length){toast('Pick at least one day.');return}
+        const end={type:et};if(et==='on'){end.date=fval(f,'endd');if(!end.date||end.date<start){toast('Pick an end date after the start.');return}}
+        if(et==='after')end.count=Math.max(1,Math.round(toNum(fval(f,'endc'))||1));
+        o={label,time,start,ph:null,rec:{every,unit,days:unit==='week'?days:[],mode:unit==='month'?(fval(f,'mode')||'dom'):'dom',end},days:unit==='week'?days:[0,1,2,3,4,5,6]};
+      }
+      if(r){Object.assign(r,o);delete r.freq;delete r.last;if(!o.ph)delete r.ph;if(!o.rec)delete r.rec}else{const n=Object.assign({id:uid(),on:true},o);if(!n.ph)delete n.ph;if(!n.rec)delete n.rec;S.reminders.push(n)}
       save();closeSheet();render();
     }});
 }
@@ -3047,7 +3141,7 @@ const ACT={
   'edit-note':t=>openNoteSheet(t.dataset.id),
   'add-reminder':()=>openReminderSheet(),
   'edit-reminder':t=>openReminderSheet(t.dataset.id),
-  'preset-rem':t=>{const P=[['Log breakfast','08:30',[0,1,2,3,4,5,6]],['Drink water','11:00',[0,1,2,3,4,5,6]],['Log dinner','19:00',[0,1,2,3,4,5,6]],['Weigh-in','07:00',[0]],['Progress photo','08:00',[6]],['Take measurements','08:00',[6]]][+t.dataset.i];openReminderSheet(null,{label:P[0],time:P[1],days:P[2],on:true})},
+  'preset-rem':t=>{const P=REM_PRESETS[+t.dataset.i];openReminderSheet(null,{label:P[0],time:P[1],days:P[2],ph:P[3]||null,on:true})},
   'notif-perm':async()=>{try{const r=await Notification.requestPermission();toast(r==='granted'?'Alerts allowed.':'Alerts were not allowed.');render()}catch(e){toast('Alerts are not available in this view.')}},
   export:doExport,
   restore:openRestoreSheet,
