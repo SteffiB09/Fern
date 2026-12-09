@@ -422,7 +422,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="09Dec-0925";
+const BUILD="09Dec-1234";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -524,6 +524,7 @@ const IC={
   meds:'<path d="M10.5 20.5a4.95 4.95 0 0 1-7-7l10-10a4.95 4.95 0 0 1 7 7z"/><path d="M8.5 8.5l7 7"/>',
   bell:'<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/>',
   note:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
   move:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
   down:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
@@ -2607,6 +2608,9 @@ function openMealSheet(id,presetType){
       SH.rmPhoto=()=>{photo='';$('#m-prev',root).innerHTML=''};
       SH.quick=quick;
       attachPicker(root,{recipes:true});
+      {const kc=root.querySelector('[name=kcal]'),mp=['p','c','f'].map(n=>root.querySelector('[name='+n+']'));let touched=false;
+        if(kc)kc.addEventListener('input',()=>{touched=true});
+        mp.forEach(el=>el&&el.addEventListener('input',()=>{if(touched||!kc)return;const [p,c,f]=mp.map(x=>toNum(x.value)||0);kc.value=Math.round(p*4+c*4+f*9)}))}
       if(!m){
         root.querySelectorAll('input[name=meds]').forEach(i=>i.addEventListener('click',()=>{i.dataset.touched='1'}));
         root.querySelectorAll('input[name=type]').forEach(r=>r.addEventListener('change',()=>{
@@ -2726,11 +2730,29 @@ function openRecipeSheet(id,pre){
 function openSavedSheet(){
   const when=ui.date===today()?'today':fmtD(ui.date,{day:'numeric',month:'short'});
   const rec=S.recipes.map(r=>`<div class="item"><span class="item-main"><b>${esc(r.name)}</b><small>${r.items.length} items · ${recPortions(r)>1?recPortions(r)+' portions · ':''}${n0(recPer(r,'kcal'))} kcal${recPortions(r)>1?' each':''} · P ${n0(recPer(r,'p'))} · C ${n0(recPer(r,'c'))} · F ${n0(recPer(r,'f'))}</small></span><button type="button" class="btn sm" data-act="recipe-add" data-id="${r.id}">Add to ${when}</button><button type="button" class="icon-btn" data-act="recipe-edit" data-id="${r.id}" aria-label="Edit ${esc(r.name)}">${ic('note')}</button></div>`).join('');
-  const sv=S.saved.map(s=>`<div class="item"><span class="item-main"><b>${esc(s.name)}</b><small>${n0(s.kcal)} kcal · P ${n0(s.p)} · C ${n0(s.c)} · F ${n0(s.f)}</small></span><button type="button" class="btn sm" data-act="saved-add" data-id="${s.id}">Add to ${when}</button><button type="button" class="icon-btn" data-act="saved-del" data-id="${s.id}" aria-label="Delete ${esc(s.name)}">${ic('trash')}</button></div>`).join('');
+  const sv=S.saved.map(s=>`<div class="item"><span class="item-main"><b>${esc(s.name)}</b><small>${n0(s.kcal)} kcal · P ${n0(s.p)} · C ${n0(s.c)} · F ${n0(s.f)}</small></span><button type="button" class="btn sm" data-act="saved-add" data-id="${s.id}">Add to ${when}</button> <button type="button" class="icon-btn" data-act="saved-edit" data-id="${s.id}" aria-label="Edit ${esc(s.name)}">${ic('edit')}</button><button type="button" class="icon-btn" data-act="saved-del" data-id="${s.id}" aria-label="Delete ${esc(s.name)}">${ic('trash')}</button></div>`).join('');
   openSheet({title:'My meals',noFooter:true,
     html:`<button type="button" class="btn primary block" data-act="rb-new">${ic('plus')} Build a new meal</button>
     ${rec?`<div class="eyebrow">Meals made from ingredients</div><div class="list">${rec}</div>`:'<div class="empty">Build a meal from ingredients and add it later in one tap.</div>'}
     ${sv?`<div class="eyebrow">Saved single foods</div><div class="list">${sv}</div>`:''}`});
+}
+function openSavedEdit(id){
+  const s=S.saved.find(x=>x.id===id);if(!s)return;
+  openSheet({title:'Edit saved food',
+    html:`<div class="field"><label for="sv-n">Food</label><input id="sv-n" name="fname" type="text" value="${esc(s.name)}"></div>
+    <div class="fields"><div class="field"><label for="sv-k">Calories</label><input id="sv-k" name="kcal" type="number" inputmode="decimal" min="0" value="${s.kcal??''}"></div><div class="field"><label for="sv-p">Protein g</label><input id="sv-p" name="p" type="number" inputmode="decimal" min="0" value="${s.p??''}"></div><div class="field"><label for="sv-c">Carbs g</label><input id="sv-c" name="c" type="number" inputmode="decimal" min="0" value="${s.c??''}"></div><div class="field"><label for="sv-f">Fat g</label><input id="sv-f" name="f" type="number" inputmode="decimal" min="0" value="${s.f??''}"></div></div>
+    <small>${s.label?'These numbers are for '+esc(s.label)+'. ':''}Changing the macros updates the calories unless you edit the calories yourself.</small>
+    <label class="opt"><input type="checkbox" name="upd"><span>Also update days already logged with this name</span></label>`,
+    onOpen(root){const kc=root.querySelector('[name=kcal]'),mp=['p','c','f'].map(n=>root.querySelector('[name='+n+']'));let touched=false;kc.addEventListener('input',()=>{touched=true});mp.forEach(el=>el.addEventListener('input',()=>{if(touched)return;const [p,c,f]=mp.map(x=>toNum(x.value)||0);kc.value=Math.round(p*4+c*4+f*9)}))},
+    onSubmit(f){
+      const name=fval(f,'fname').trim();if(!name){toast('Give the food a name.');return}
+      const p=toNum(fval(f,'p'))||0,c=toNum(fval(f,'c'))||0,fa=toNum(fval(f,'f'))||0;let kcal=toNum(fval(f,'kcal'));
+      if(kcal==null)kcal=Math.round(p*4+c*4+fa*9);
+      const old=s.name.toLowerCase();
+      Object.assign(s,{name,kcal,p,c,f:fa});
+      let n=0;if(f.elements.upd&&f.elements.upd.checked)S.meals.forEach(m=>{if(m.name.toLowerCase()===old||m.name.toLowerCase()===name.toLowerCase()){Object.assign(m,{name,kcal,p,c,f:fa});n++}});
+      save();openSavedSheet();render();toast(n?'Saved. Updated '+n+(n===1?' entry.':' entries.'):'Saved food updated')
+    }});
 }
 function openExSheet(id){
   const e=id?S.exercise.find(x=>x.id===id):null;
@@ -3106,6 +3128,7 @@ const ACT={
   'habit-grid':t=>{ui.gridHabit=t.dataset.v;render()},
   'saved-meals':()=>openSavedSheet(),
   'saved-add':t=>{const s=S.saved.find(x=>x.id===t.dataset.id);if(!s)return;const rec={id:uid(),qty:'',name:s.name,type:s.type||guessType(),date:ui.date,time:nowTime(),kcal:s.kcal,p:s.p,c:s.c,f:s.f,photo:null,mood:null,stomach:[],stomachNote:'',note:''};S.meals.push(rec);autoMeds(rec);save();closeSheet();render();toast('Added '+s.name)},
+  'saved-edit':t=>openSavedEdit(t.dataset.id),
   'saved-del':t=>{const i=S.saved.findIndex(x=>x.id===t.dataset.id);if(i<0)return;const it=S.saved[i];S.saved.splice(i,1);save();openSavedSheet();toast('Removed from saved meals',{action:'Undo',fn:()=>{S.saved.splice(Math.min(i,S.saved.length),0,it);save();openSavedSheet()}})},
   'add-ex':()=>openExSheet(),
   'copy-prev':t=>openCopyPrevSheet(t&&t.dataset?t.dataset.type:null),
