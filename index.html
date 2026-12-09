@@ -422,7 +422,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="09Dec-1234";
+const BUILD="09Dec-1241";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -2594,6 +2594,7 @@ function openMealSheet(id,presetType){
     ${quick.length?`<div class="field"><span class="lbl">Saved and recent</span><div class="chips scroll">${quick.map((s,i)=>`<button type="button" class="chip" data-act="use-quick" data-i="${i}">${esc(s.name)}<small>${n0(s.kcal)}</small></button>`).join('')}</div></div>`:''}
     <div class="field"><span class="lbl">Meal</span>${radios('type',MEALTYPES,v.type)}</div>
     <div class="fields"><div class="field"><label for="m-date">Date</label><input id="m-date" name="date" type="date" value="${v.date}"></div><div class="field"><label for="m-time">Time</label><input id="m-time" name="time" type="time" value="${esc(v.time||'')}"></div></div>
+    ${m?`<div class="fields"><div class="field"><label for="m-sa">Serving amount</label><input id="m-sa" name="sv_n" type="number" step="any" min="0" inputmode="decimal" value="${parseQty(m.qty).n}"></div><div class="field"><label for="m-su">Unit</label><input id="m-su" name="sv_u" type="text" value="${esc(parseQty(m.qty).u)}"></div></div><small>Changing the amount rescales the calories and macros below.</small>`:''}
     <div class="fields"><div class="field"><label for="m-k">Calories</label><input id="m-k" name="kcal" type="number" inputmode="decimal" min="0" value="${v.kcal}"></div><div class="field"><label for="m-p">Protein g</label><input id="m-p" name="p" type="number" inputmode="decimal" min="0" value="${v.p}"></div><div class="field"><label for="m-c">Carbs g</label><input id="m-c" name="c" type="number" inputmode="decimal" min="0" value="${v.c}"></div><div class="field"><label for="m-f">Fat g</label><input id="m-f" name="f" type="number" inputmode="decimal" min="0" value="${v.f}"></div></div>
     <small>Library values are typical averages. Edit the numbers if your product differs. Leave calories empty to work them out from the macros.</small>
     ${mealMedsField(m&&m.id,v.type,v.date,v.name)}
@@ -2610,6 +2611,8 @@ function openMealSheet(id,presetType){
       attachPicker(root,{recipes:true});
       {const kc=root.querySelector('[name=kcal]'),mp=['p','c','f'].map(n=>root.querySelector('[name='+n+']'));let touched=false;
         if(kc)kc.addEventListener('input',()=>{touched=true});
+        const sa=root.querySelector('[name=sv_n]');if(sa&&m){const b0={kcal:m.kcal,p:m.p,c:m.c,f:m.f},n0v=parseQty(m.qty).n;
+          sa.addEventListener('input',()=>{const n=+sa.value;if(!(n>=0)||!(n0v>0))return;const s=scaleBy(b0,n/n0v);kc.value=s.kcal;mp[0].value=s.p;mp[1].value=s.c;mp[2].value=s.f})}
         mp.forEach(el=>el&&el.addEventListener('input',()=>{if(touched||!kc)return;const [p,c,f]=mp.map(x=>toNum(x.value)||0);kc.value=Math.round(p*4+c*4+f*9)}))}
       if(!m){
         root.querySelectorAll('input[name=meds]').forEach(i=>i.addEventListener('click',()=>{i.dataset.touched='1'}));
@@ -2628,7 +2631,7 @@ function openMealSheet(id,presetType){
       if(kcal==null){if(p||c||fa)kcal=Math.round(p*4+c*4+fa*9);else{toast('Add calories or macros.');return}}
       const ty=f.querySelector('input[name=type]:checked'),mo=f.querySelector('input[name=mood]:checked');
       const cf=cfRead(f);
-      const rec={id:m?m.id:uid(),name,qty:fval(f,'qty')||(cf?cf.label:''),type:ty?ty.value:guessType(),date:fval(f,'date')||ui.date,time:fval(f,'time'),kcal,p,c,f:fa,photo:photo||null,mood:mo?+mo.value:null,stomach:fchecked(f,'stomach'),stomachNote:fval(f,'stomachNote').trim(),note:fval(f,'note').trim()};
+      const rec={id:m?m.id:uid(),name,qty:(()=>{if(m&&f.elements.sv_n){const n=toNum(fval(f,'sv_n')),u=fval(f,'sv_u').trim(),q=parseQty(m.qty);if(n!=null&&(n!==q.n||u!==q.u))return qtyLabel(n,u)}return fval(f,'qty')||(cf?cf.label:'')})(),type:ty?ty.value:guessType(),date:fval(f,'date')||ui.date,time:fval(f,'time'),kcal,p,c,f:fa,photo:photo||null,mood:mo?+mo.value:null,stomach:fchecked(f,'stomach'),stomachNote:fval(f,'stomachNote').trim(),note:fval(f,'note').trim()};
       if(m)Object.assign(m,rec);else S.meals.push(rec);
       if(f.querySelector('input[name=meds]')){
         const auto=new Set(m?[]:autoMedsFor(rec).map(x=>x.id));
@@ -2693,6 +2696,10 @@ const cfLabel=(q,u)=>(q===1?'1 ':q+' ')+u;
 function cfRead(f){const box=f.querySelector('#cf-box');if(!box||box.hidden||!f.elements.saveLib.checked)return null;const q=toNum(fval(f,'cfq')),u=fval(f,'cfu').trim()||'serve';return {q:q>0?q:1,u,label:cfLabel(q>0?q:1,u)}}
 function saveCustomFood(name,kcal,p,c,fa,cf,type){const ex=S.saved.find(s=>s.name.toLowerCase()===name.toLowerCase()),sv={name,kcal,p,c,f:fa,type,unit:cf.u,qty:cf.q,label:cf.label};if(ex)Object.assign(ex,sv);else S.saved.push(Object.assign({id:uid()},sv))}
 const PICKPANEL=`<div class="pick" id="fs-pick" hidden><b id="fp-name"></b><div class="fields"><div class="field"><label for="fp-q">Amount</label><input id="fp-q" type="number" step="any" min="0" inputmode="decimal" value="1"></div><div class="field"><label for="fp-u">Unit</label><select id="fp-u"></select></div></div><small id="fp-sum"></small></div>`;
+const parseQty=q=>{const m=/^\s*(\d+(?:[.,]\d+)?)\s*(.*)$/.exec(q||'');return m?{n:+m[1].replace(',','.'),u:m[2].trim()}:{n:1,u:(q||'').trim()||'serving'}};
+const qtyLabel=(n,u)=>(Math.round(n*100)/100)+(u?' '+(u==='serving'&&n!==1?'servings':u):'');
+const scaleBy=(o,k)=>({kcal:Math.round((+o.kcal||0)*k),p:Math.round((+o.p||0)*k*10)/10,c:Math.round((+o.c||0)*k*10)/10,f:Math.round((+o.f||0)*k*10)/10});
+function ingEditor(x){const q=parseQty(x.qty);return `<div class="card tint-blue" id="ing-ed" style="margin:6px 0 10px"><div class="fields"><div class="field"><label for="ie-n">Serving amount</label><input id="ie-n" name="ie_n" type="number" step="any" min="0" inputmode="decimal" value="${q.n}"></div><div class="field"><label for="ie-u">Unit</label><input id="ie-u" name="ie_u" type="text" value="${esc(q.u)}"></div></div><small>Changing the amount rescales the numbers below. You can still adjust them by hand.</small><div class="fields"><div class="field"><label for="ie-k">Calories</label><input id="ie-k" name="ie_k" type="number" inputmode="decimal" min="0" value="${x.kcal}"></div><div class="field"><label for="ie-p">Protein g</label><input id="ie-p" name="ie_p" type="number" inputmode="decimal" min="0" value="${x.p}"></div><div class="field"><label for="ie-c">Carbs g</label><input id="ie-c" name="ie_c" type="number" inputmode="decimal" min="0" value="${x.c}"></div><div class="field"><label for="ie-f">Fat g</label><input id="ie-f" name="ie_f" type="number" inputmode="decimal" min="0" value="${x.f}"></div></div><button type="button" class="btn primary" data-act="rb-edone">Done</button></div>`}
 function openRecipeSheet(id,pre){
   const r=id?S.recipes.find(x=>x.id===id):null;
   const base=r||pre||{name:'',type:guessType(),items:[]};
@@ -2707,10 +2714,18 @@ function openRecipeSheet(id,pre){
       <div class="fields"><div class="field"><label for="rb-k">Calories</label><input id="rb-k" name="kcal" type="number" inputmode="decimal" min="0"></div><div class="field"><label for="rb-p">Protein g</label><input id="rb-p" name="p" type="number" inputmode="decimal" min="0"></div><div class="field"><label for="rb-c">Carbs g</label><input id="rb-c" name="c" type="number" inputmode="decimal" min="0"></div><div class="field"><label for="rb-f">Fat g</label><input id="rb-f" name="f" type="number" inputmode="decimal" min="0"></div></div>
       <button type="button" class="btn primary" data-act="rb-add">${ic('plus')} Add to meal</button></section>`,
     onOpen(root){
-      SH.items=items;
+      SH.items=items;SH.ei=-1;
+      $('#rb-list',root).addEventListener('input',e=>{
+        const el=e.target;if(!el.name||!el.name.startsWith('ie_')||SH.ei<0||!SH.ebase)return;
+        const g=n=>root.querySelector('[name='+n+']');
+        if(el.name==='ie_n'){const n=+el.value;if(n>=0&&SH.ebase.n>0){const s=scaleBy(SH.ebase,n/SH.ebase.n);g('ie_k').value=s.kcal;g('ie_p').value=s.p;g('ie_c').value=s.c;g('ie_f').value=s.f}}
+        else if(['ie_p','ie_c','ie_f'].includes(el.name)&&!SH.ekt){g('ie_k').value=Math.round((toNum(g('ie_p').value)||0)*4+(toNum(g('ie_c').value)||0)*4+(toNum(g('ie_f').value)||0)*9)}
+        else if(el.name==='ie_k')SH.ekt=true;
+      });
+      $('#rb-list',root).addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.name&&e.target.name.startsWith('ie_')){e.preventDefault();ACT['rb-edone']&&ACT['rb-edone']()}});
       SH.draw=()=>{
         const t={k:sum(items,'kcal'),p:sum(items,'p'),c:sum(items,'c'),f:sum(items,'f')},por=Math.max(1,Math.round(toNum($('#rb-por',root).value)||1));
-        $('#rb-list',root).innerHTML=items.length?`<div class="list">${items.map((x,i)=>`<div class="item"><span class="item-main"><b>${esc(x.name)}</b><small>${esc(x.qty)}${x.qty?' · ':''}P ${n0(x.p)} · C ${n0(x.c)} · F ${n0(x.f)}</small></span><span class="item-end"><b>${n0(x.kcal)}</b><small>kcal</small></span><button type="button" class="icon-btn" data-act="rb-del" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ic('trash')}</button></div>`).join('')}</div><div class="grid2" style="margin-top:8px"><div class="stat"><small>Whole batch</small><b>${n0(t.k)} kcal</b><small>P ${n0(t.p)} · C ${n0(t.c)} · F ${n0(t.f)}</small></div><div class="stat"><small>Per portion (${por})</small><b>${n0(t.k/por)} kcal</b><small>P ${n0(t.p/por)} · C ${n0(t.c/por)} · F ${n0(t.f/por)}</small></div></div>`:'<div class="empty">No ingredients yet. Add them below.</div>';
+        $('#rb-list',root).innerHTML=items.length?`<div class="list">${items.map((x,i)=>`<div class="item"><span class="item-main"><b>${esc(x.name)}</b><small>${esc(x.qty)}${x.qty?' · ':''}P ${n0(x.p)} · C ${n0(x.c)} · F ${n0(x.f)}</small></span><span class="item-end"><b>${n0(x.kcal)}</b><small>kcal</small></span><button type="button" class="icon-btn" data-act="rb-edit" data-i="${i}" aria-label="Edit ${esc(x.name)}">${ic('edit')}</button><button type="button" class="icon-btn" data-act="rb-del" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ic('trash')}</button></div>${SH.ei===i?ingEditor(x):''}`).join('')}</div><div class="grid2" style="margin-top:8px"><div class="stat"><small>Whole batch</small><b>${n0(t.k)} kcal</b><small>P ${n0(t.p)} · C ${n0(t.c)} · F ${n0(t.f)}</small></div><div class="stat"><small>Per portion (${por})</small><b>${n0(t.k/por)} kcal</b><small>P ${n0(t.p/por)} · C ${n0(t.c/por)} · F ${n0(t.f/por)}</small></div></div>`:'<div class="empty">No ingredients yet. Add them below.</div>';
       };
       $('#rb-por',root).addEventListener('input',()=>SH.draw());
       SH.draw();attachPicker(root,{noSubmit:true});
@@ -2742,16 +2757,20 @@ function openSavedEdit(id){
     html:`<div class="field"><label for="sv-n">Food</label><input id="sv-n" name="fname" type="text" value="${esc(s.name)}"></div>
     <div class="fields"><div class="field"><label for="sv-k">Calories</label><input id="sv-k" name="kcal" type="number" inputmode="decimal" min="0" value="${s.kcal??''}"></div><div class="field"><label for="sv-p">Protein g</label><input id="sv-p" name="p" type="number" inputmode="decimal" min="0" value="${s.p??''}"></div><div class="field"><label for="sv-c">Carbs g</label><input id="sv-c" name="c" type="number" inputmode="decimal" min="0" value="${s.c??''}"></div><div class="field"><label for="sv-f">Fat g</label><input id="sv-f" name="f" type="number" inputmode="decimal" min="0" value="${s.f??''}"></div></div>
     <small>${s.label?'These numbers are for '+esc(s.label)+'. ':''}Changing the macros updates the calories unless you edit the calories yourself.</small>
-    <label class="opt"><input type="checkbox" name="upd"><span>Also update days already logged with this name</span></label>`,
+    <small>This also updates this food in your saved meals and on days you've already logged it.</small>`,
     onOpen(root){const kc=root.querySelector('[name=kcal]'),mp=['p','c','f'].map(n=>root.querySelector('[name='+n+']'));let touched=false;kc.addEventListener('input',()=>{touched=true});mp.forEach(el=>el.addEventListener('input',()=>{if(touched)return;const [p,c,f]=mp.map(x=>toNum(x.value)||0);kc.value=Math.round(p*4+c*4+f*9)}))},
     onSubmit(f){
       const name=fval(f,'fname').trim();if(!name){toast('Give the food a name.');return}
       const p=toNum(fval(f,'p'))||0,c=toNum(fval(f,'c'))||0,fa=toNum(fval(f,'f'))||0;let kcal=toNum(fval(f,'kcal'));
       if(kcal==null)kcal=Math.round(p*4+c*4+fa*9);
-      const old=s.name.toLowerCase();
+      const old=s.name.toLowerCase(),o={kcal:+s.kcal||0,p:+s.p||0,c:+s.c||0,f:+s.f||0},r1=x=>Math.round(x*10)/10;
       Object.assign(s,{name,kcal,p,c,f:fa});
-      let n=0;if(f.elements.upd&&f.elements.upd.checked)S.meals.forEach(m=>{if(m.name.toLowerCase()===old||m.name.toLowerCase()===name.toLowerCase()){Object.assign(m,{name,kcal,p,c,f:fa});n++}});
-      save();openSavedSheet();render();toast(n?'Saved. Updated '+n+(n===1?' entry.':' entries.'):'Saved food updated')
+      /* keep each entry's portion: scale the new numbers by how much of the old food it used */
+      const upd=x=>{const k=o.kcal>0?(+x.kcal||0)/o.kcal:(o.p+o.c+o.f>0?((+x.p||0)+(+x.c||0)+(+x.f||0))/(o.p+o.c+o.f):1);x.name=name;x.kcal=Math.round(kcal*k);x.p=r1(p*k);x.c=r1(c*k);x.f=r1(fa*k)};
+      let n=0,rc=0;
+      S.meals.forEach(m=>{if(m.name.toLowerCase()===old){upd(m);n++}});
+      S.recipes.forEach(r=>{let hit=false;(r.items||[]).forEach(it=>{if((it.name||'').toLowerCase()===old){upd(it);hit=true}});if(hit)rc++});
+      save();openSavedSheet();render();toast('Updated'+(n?' '+n+(n===1?' logged entry':' logged entries'):'')+(rc?(n?' and ':' ')+rc+(rc===1?' saved meal':' saved meals'):'')+(n||rc?'.':' saved food.'))
     }});
 }
 function openExSheet(id){
@@ -3108,7 +3127,13 @@ const ACT={
   'save-group':t=>{const ty=t.dataset.type,its=S.meals.filter(m=>m.date===ui.date&&m.type===ty).map(m=>({name:m.name,qty:m.qty||'',kcal:m.kcal,p:m.p,c:m.c,f:m.f}));openRecipeSheet(null,{name:'',type:ty,items:its})},
   'recipe-add':t=>{const r=S.recipes.find(x=>x.id===t.dataset.id);if(!r)return;const o=logRecipe(r);closeSheet();render();toast('Added '+r.name+(recPortions(r)>1?' (1 of '+recPortions(r)+' portions, ':' (')+n0(o.kcal)+' kcal)')},
   'use-recipe':t=>{const r=S.recipes.find(x=>x.id===t.dataset.id);if(!r)return;const f=sheetForm(),ty=f&&f.querySelector('input[name=type]:checked');const o=logRecipe(r,{type:ty?ty.value:null,date:f?fval(f,'date'):null,time:f?fval(f,'time'):null});closeSheet();render();toast('Added '+r.name+(recPortions(r)>1?' (1 of '+recPortions(r)+' portions, ':' (')+n0(o.kcal)+' kcal)')},
-  'rb-del':t=>{if(SH&&SH.items){SH.items.splice(+t.dataset.i,1);SH.draw()}},
+  'rb-edit':t=>{if(!SH||!SH.items)return;const i=+t.dataset.i;SH.ei=SH.ei===i?-1:i;SH.ekt=false;const x=SH.items[i];SH.ebase=x?Object.assign({n:parseQty(x.qty).n},{kcal:x.kcal,p:x.p,c:x.c,f:x.f}):null;SH.draw()},
+  'rb-edone':()=>{const f=sheetForm(),x=SH&&SH.items&&SH.items[SH.ei];if(!x){return}
+    const n=toNum(fval(f,'ie_n')),u=fval(f,'ie_u').trim(),q=parseQty(x.qty);
+    if(n!=null&&(n!==q.n||u!==q.u))x.qty=qtyLabel(n,u);
+    const p=toNum(fval(f,'ie_p'))||0,c=toNum(fval(f,'ie_c'))||0,fa=toNum(fval(f,'ie_f'))||0;let k=toNum(fval(f,'ie_k'));if(k==null)k=Math.round(p*4+c*4+fa*9);
+    Object.assign(x,{kcal:k,p,c,f:fa});SH.ei=-1;SH.draw()},
+  'rb-del':t=>{if(SH&&SH.items){SH.items.splice(+t.dataset.i,1);SH.ei=-1;SH.draw()}},
   'rb-add':()=>{
     const f=sheetForm(),name=fval(f,'fname').trim();if(!name){toast('Name the ingredient.');return}
     let p=toNum(fval(f,'p'))||0,c=toNum(fval(f,'c'))||0,fa=toNum(fval(f,'f'))||0,kcal=toNum(fval(f,'kcal'));
