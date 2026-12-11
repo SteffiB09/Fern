@@ -422,7 +422,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="09Dec-1241";
+const BUILD="11Dec-1542";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -1776,12 +1776,12 @@ function openCopyPrevSheet(type){
   const to=ui.date,from=addDays(to,-1),src=S.meals.filter(m=>m.date===from&&(!type||m.type===type)).sort(byTime);
   if(!src.length){toast('Nothing'+(type?' in '+type.toLowerCase():'')+' was logged on '+fmtD(from)+'.');return}
   openSheet({title:'Copy '+(type?type.toLowerCase()+' ':'')+'from '+fmtD(from),saveLabel:'Copy to '+(to===today()?'today':fmtD(to)),
-    html:`<p class="muted" style="margin:0">Pick what to copy. Times stay the same, and you can change them afterwards.</p><div class="opts" style="flex-direction:column;align-items:stretch">${src.map(m=>`<label class="opt"><input type="checkbox" name="cp" value="${m.id}" checked><span>${esc((m.time?m.time+' ':'')+m.type+': '+m.name)} · ${n0(m.kcal)} kcal</span></label>`).join('')}</div>`,
+    html:`<p class="muted" style="margin:0">Pick what to copy. Only the food is copied. Each item is logged at the time you copy it, and you can change that afterwards.</p><div class="opts" style="flex-direction:column;align-items:stretch">${src.map(m=>`<label class="opt"><input type="checkbox" name="cp" value="${m.id}" checked><span>${esc(m.type+': '+m.name)} · ${n0(m.kcal)} kcal</span></label>`).join('')}</div>`,
     onSubmit(f){
       const ids=fchecked(f,'cp');if(!ids.length){toast('Tick at least one item.');return}
       const made=[];
       src.filter(m=>ids.includes(m.id)).forEach(m=>{
-        const rec=Object.assign({},m,{id:uid(),date:to,photo:null,mood:null,stomach:[],stomachNote:''});
+        const rec=Object.assign({},m,{id:uid(),date:to,time:nowTime(),photo:null,mood:null,stomach:[],stomachNote:''});
         S.meals.push(rec);autoMeds(rec);made.push(rec.id);
       });
       save();closeSheet();render();
