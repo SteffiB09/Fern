@@ -412,6 +412,12 @@ input[data-dp]{cursor:pointer}
 
 .chip.on{background:var(--accent,#6a5bd6);color:#fff;border-color:transparent}
 
+.lf-row .lf-done{align-self:end;margin-bottom:8px;white-space:nowrap}
+.lf-row.is-done{opacity:.65}
+.lf-row.is-done .lf-done span{font-weight:600}
+.lf-row{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:10px}
+.lf-row .lf-done{margin-bottom:6px}
+
 </style>
 </head>
 <body>
@@ -422,7 +428,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="11Dec-1542";
+const BUILD="13Dec-1348";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -2793,7 +2799,7 @@ function openExSheet(id){
       ui.date=rec.date;save();closeSheet();render();
     }});
 }
-const liftRow=(kg,reps,timed,secs)=>`<div class="fields lf-row${timed?' timed':''}"><div class="field"><label>Weight (${wU()})</label><input name="kg" type="number" inputmode="decimal" min="0" step="any" value="${kg}"></div>${timed?`<div class="field"><label>Seconds</label><input name="secs" type="number" inputmode="numeric" min="0" value="${secs||''}"></div><button type="button" class="btn sm primary tm-go" data-act="tm-set" aria-label="Start timer for this set">${ic('play',16)} Start</button>`:`<div class="field"><label>Reps</label><input name="reps" type="number" inputmode="numeric" min="0" value="${reps}"></div>`}</div>`;
+const liftRow=(kg,reps,timed,secs,chk)=>`<div class="fields lf-row${timed?' timed':''}"><div class="field"><label>Weight (${wU()})</label><input name="kg" type="number" inputmode="decimal" min="0" step="any" value="${kg}"></div>${timed?`<div class="field"><label>Seconds</label><input name="secs" type="number" inputmode="numeric" min="0" value="${secs||''}"></div><button type="button" class="btn sm primary tm-go" data-act="tm-set" aria-label="Start timer for this set">${ic('play',16)} Start</button>`:`<div class="field"><label>Reps</label><input name="reps" type="number" inputmode="numeric" min="0" value="${reps}"></div>`}${chk?'<label class="opt lf-done"><input type="checkbox" name="done" aria-label="Set done"><span>Done</span></label>':''}</div>`;
 function readSets(box){
   const out=[];
   box.querySelectorAll('.lf-row').forEach(row=>{
@@ -2803,6 +2809,8 @@ function readSets(box){
   });
   return out;
 }
+const restSecs=()=>S.settings.restSecs==null?60:+S.settings.restSecs;
+const restAuto=()=>`<div class="chips" role="group" aria-label="Rest between sets"><span class="muted" style="align-self:center;font-size:13px">Rest between sets</span>${[[0,'Off'],[30,'30s'],[60,'60s'],[90,'90s'],[120,'2 min'],[180,'3 min']].map(x=>`<button type="button" class="chip ${restSecs()===x[0]?'on':''}" data-act="rest-set" data-s="${x[0]}" aria-pressed="${restSecs()===x[0]}">${x[1]}</button>`).join('')}</div><small class="muted">Tick Done on a set and the rest timer starts. Sets you don't tick are still saved as done.</small>`;
 const restChips=()=>`<div class="chips" role="group" aria-label="Rest timer"><span class="muted" style="align-self:center;font-size:13px">Rest timer</span>${[30,60,90,120].map(s=>`<button type="button" class="chip" data-act="timer-quick" data-s="${s}">${s<120?s+'s':'2 min'}</button>`).join('')}</div>`;
 function openLiftSheet(id,pre){
   const e=id?S.lifts.find(x=>x.id===id):null,t0=Date.now();
@@ -2863,25 +2871,42 @@ function openPlanSheet(id){
       save();closeSheet();render();toast('Plan saved');
     }});
 }
+const wkNames=()=>[...new Set([...S.lifts.map(l=>l.name),...S.plans.flatMap(p=>p.workouts.flatMap(w=>w.exercises.map(e=>e.name)))])].sort();
+function wkExtraBlock(pp){
+  return `<section class="card wk-ex" data-extra="1" data-n="" data-pp="${pp}" data-timed="0" data-secs=""><div class="field"><label>Extra exercise (this session only)</label><input name="exname" type="text" list="wk-names" autocomplete="off" placeholder="e.g. Bicep curl"></div><div class="wk-sets">${[0,1,2].map(()=>liftRow('',10,false,'',true)).join('')}</div><button type="button" class="btn sm" data-act="wk-addset">${ic('plus',16)} Add set</button><details class="more"><summary>Difficulty and pain</summary>${painFields(pp,{},true)}</details></section>`;
+}
 function openWorkoutSheet(pid,wid){
   const p=S.plans.find(x=>x.id===pid),w=p&&p.workouts.find(x=>x.id===wid);if(!w)return;
   startSession(w.name);
   const lastFor=n=>[...S.lifts].filter(l=>l.name.toLowerCase()===n.toLowerCase()).sort((a,b)=>a.date<b.date?1:-1)[0];
   const blocks=w.exercises.map((e,bi)=>{
     const l=lastFor(e.name),rows=[],tm=e.secs>0;
-    for(let i=0;i<e.sets;i++){const s=l&&l.sets[Math.min(i,l.sets.length-1)];rows.push(liftRow(s?s.kg||'':(e.kg||''),e.reps,tm,e.secs))}
+    for(let i=0;i<e.sets;i++){const s=l&&l.sets[Math.min(i,l.sets.length-1)];rows.push(liftRow(s?s.kg||'':(e.kg||''),e.reps,tm,e.secs,true))}
     return `<section class="card wk-ex" data-n="${esc(e.name)}" data-timed="${tm?1:0}" data-secs="${e.secs||''}"><h3>${esc(e.name)}</h3><small>Plan ${e.sets} × ${tm?e.secs+' seconds':e.reps}${e.kg?' @ '+n1(e.kg)+' '+wU():''}${l?' · Last '+fmtD(l.date,{day:'numeric',month:'short'})+': '+esc(setsTxt(l))+' '+wU():''}</small><div class="wk-sets">${rows.join('')}</div><button type="button" class="btn sm" data-act="wk-addset">${ic('plus',16)} Add set</button><details class="more"><summary>Difficulty and pain</summary>${painFields('w'+bi+'_',{},true)}</details></section>`;
   }).join('');
   openSheet({title:w.name,saveLabel:'Save workout',
-    html:`<div class="field"><label for="wk-d">Date</label><input id="wk-d" name="date" type="date" value="${today()}"></div>${restChips()}${blocks}<small>Weights are filled from your last session, or the plan. Change anything that differed. Sets with no reps or seconds are skipped. This workout keeps timing until you tap Finish workout.</small>`,
+    html:`<div class="field"><label for="wk-d">Date</label><input id="wk-d" name="date" type="date" value="${today()}"></div>${restAuto()}${blocks}<div id="wk-extra"></div><button type="button" class="btn block" data-act="wk-addex">${ic('plus')} Add an exercise for today</button><datalist id="wk-names">${wkNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist><small>An exercise added here is only logged for this session. Your saved workout isn't changed. Weights are filled from your last session, or the plan. Change anything that differed. Every set with reps or seconds is saved as done, ticked or not. Sets with no reps or seconds are skipped. This workout keeps timing until you tap Finish workout.</small>`,
+    onOpen(root){
+      root.addEventListener('input',e=>{const el=e.target;if(el&&el.name==='exname'){const b=el.closest('.wk-ex');if(b)b.dataset.n=el.value.trim()}});
+      root.addEventListener('change',e=>{
+        const cb=e.target;if(!cb||cb.name!=='done')return;
+        const row=cb.closest('.lf-row');if(row)row.classList.toggle('is-done',cb.checked);
+        if(!cb.checked)return;
+        const all=[...root.querySelectorAll('input[name=done]')];
+        if(all.every(x=>x.checked)){toast('All sets done. Tap Save workout.');return}
+        if(restSecs()>0){const ex=cb.closest('.wk-ex'),sets=ex?[...ex.querySelectorAll('input[name=done]')]:[],k=sets.indexOf(cb)+1;tmStart(restSecs(),'Rest'+(ex?' · '+ex.dataset.n+(k?' set '+k:''):''))}
+      });
+    },
     onSubmit(f){
       const date=fval(f,'date')||today();let n=0;const a=sessActive();
+      let skipped=0;
       f.querySelectorAll('.wk-ex').forEach((b,bi)=>{
         const ss=readSets(b);
-        if(ss.length){const pn=readPain(f,'w'+bi+'_',true);const rec={id:uid(),date,name:b.dataset.n,sets:ss,note:w.name,rpe:pn.rpe,pain:pn.pain,painAreas:pn.painAreas,painNote:pn.painNote};if(a&&date===a.date)rec.sid=a.id;S.lifts.push(rec);n++}
+        if(b.dataset.extra&&ss.length&&!b.dataset.n){skipped++;return}
+        if(ss.length){const pn=readPain(f,b.dataset.pp||('w'+bi+'_'),true);const rec={id:uid(),date,name:b.dataset.n,sets:ss,note:w.name,rpe:pn.rpe,pain:pn.pain,painAreas:pn.painAreas,painNote:pn.painNote};if(a&&date===a.date)rec.sid=a.id;S.lifts.push(rec);n++}
       });
-      if(!n){toast('Add reps or seconds for at least one set.');return}
-      ui.date=date;save();closeSheet();render();toast('Logged '+n+' exercise'+(n===1?'':'s')+'. Tap Finish workout when you are done.');
+      if(!n){toast(skipped?'Name the extra exercise first.':'Add reps or seconds for at least one set.');return}
+      ui.date=date;save();closeSheet();render();toast('Logged '+n+' exercise'+(n===1?'':'s')+(skipped?' ('+skipped+' extra skipped: no name)':'')+'. Tap Finish workout when you are done.');
     }});
 }
 function openInjurySheet(id){
@@ -3070,10 +3095,12 @@ const ACT={
   'pl-addex':t=>{const w=t.closest('.pl-w');if(w)w.querySelector('.pl-exs').insertAdjacentHTML('beforeend',planEx({}))},
   'pl-delex':t=>{const r=t.closest('.pl-ex');if(r)r.remove()},
   'wk-start':t=>openWorkoutSheet(t.dataset.p,t.dataset.w),
-  'wk-addset':t=>{const b=t.closest('.wk-ex');if(b)b.querySelector('.wk-sets').insertAdjacentHTML('beforeend',liftRow('','',b.dataset.timed==='1',b.dataset.secs))},
+  'wk-addset':t=>{const b=t.closest('.wk-ex');if(b)b.querySelector('.wk-sets').insertAdjacentHTML('beforeend',liftRow('','',b.dataset.timed==='1',b.dataset.secs,!!b.closest('.wk-ex')))},
   'lift-addset':()=>{const l=$('#lf-sets');if(l)l.insertAdjacentHTML('beforeend',liftRow('','',l.dataset.timed==='1',''))},
   'tm-set':t=>{const row=t.closest('.lf-row'),sc=row&&row.querySelector('[name=secs]'),n=toNum(sc&&sc.value);if(!n){toast('Enter the seconds first.');return}const ex=t.closest('.wk-ex');tmStart(n,(ex?ex.dataset.n:'Set'))},
   'timer-open':()=>openTimerSheet(),
+  'wk-addex':t=>{const box=document.querySelector('#sheet-root #wk-extra');if(!box)return;SH.xn=(SH.xn||0)+1;box.insertAdjacentHTML('beforeend',wkExtraBlock('x'+SH.xn+'_'));const nm=box.lastElementChild.querySelector('[name=exname]');nm&&nm.focus()},
+  'rest-set':t=>{S.settings.restSecs=+t.dataset.s;save();const g=t.closest('.chips');g.querySelectorAll('.chip').forEach(c=>{const on=c===t;c.classList.toggle('on',on);c.setAttribute('aria-pressed',on)})},
   'timer-quick':t=>tmStart(+t.dataset.s,'Rest'),
   'timer-preset':t=>{tmStart(+t.dataset.s,'Timer');openTimerSheet()},
   'timer-custom':()=>{const m=toNum($('#tm-m').value)||0,s=toNum($('#tm-s').value)||0;if(m*60+s<=0){toast('Set a time first.');return}tmStart(m*60+s,'Timer');openTimerSheet()},
