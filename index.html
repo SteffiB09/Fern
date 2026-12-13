@@ -428,7 +428,7 @@ input[data-dp]{cursor:pointer}
 <div id="sheet-root"></div>
 <div id="toast-root" aria-live="polite"></div>
 <script>
-const BUILD="13Dec-1348";
+const BUILD="13Dec-1732";
 'use strict';
 /* ================= utils ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -1141,14 +1141,33 @@ function foodCal(){
   h+=`<div class="btnrow"><button class="btn primary" data-act="rb-new">${ic('plus')} Build a meal</button><button class="btn" data-act="saved-meals">My meals (${S.recipes.length+S.saved.length})</button></div>`;
   return h;
 }
+/* food logged at the same time shows as one line in the diary */
+function groupMeals(list){
+  const by={},out=[];
+  list.forEach(m=>{if(m.time){const k=m.time+'|'+(m.type||'');(by[k]=by[k]||[]).push(m)}else out.push({k:'m',t:'00:00',m})});
+  Object.keys(by).forEach(k=>{const xs=by[k],t=xs[0].time;if(xs.length>1)out.push({k:'mg',t,xs});else out.push({k:'m',t,m:xs[0]})});
+  return out;
+}
+function mealGroupRow(xs,d){
+  const kc=sum(xs,'kcal'),ms=xs.flatMap(x=>T('meds')?medsFor(x.id):[]);
+  return `<button class="item" data-act="meal-group" data-d="${d}" data-t="${esc(xs[0].time)}" data-ty="${esc(xs[0].type||'')}"><span class="tm">${esc(xs[0].time)}</span><span class="item-main"><b>${ic('food',16)} ${xs.length} foods <small>· ${esc(xs[0].type||'')} · ${n0(kc)} kcal</small></b><small>${esc(xs.map(x=>x.name).join(', '))}</small><small>P ${n0(sum(xs,'p'))} · C ${n0(sum(xs,'c'))} · F ${n0(sum(xs,'f'))}${ms.length?' · '+esc(ms.map(medTxt).join(', ')):''}</small></span></button>`;
+}
+function openMealGroup(d,t,ty){
+  const xs=S.meals.filter(m=>m.date===d&&m.time===t&&(m.type||'')===(ty||''));
+  openSheet({title:(ty?ty+' at ':'Food at ')+t,noFooter:true,html:`<div class="list">${xs.map(mealRow).join('')}</div><small class="muted">${n0(sum(xs,'kcal'))} kcal in total. Tap one to change or delete it.</small>`});
+}
 function foodDiary(){
   const d=ui.date,day=getDay(d);
-  const items=[...S.meals.filter(m=>m.date===d).map(m=>({k:'m',t:m.time||'00:00',m})),...S.exercise.filter(e=>e.date===d).map(e=>({k:'e',t:e.time||'00:00',e})),...(T('meds')?groupDoses(S.medlog.filter(x=>x.date===d&&!mealOf(x))):[])].sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
+  const items=[...groupMeals(S.meals.filter(m=>m.date===d)),...S.exercise.filter(e=>e.date===d).map(e=>({k:'e',t:e.time||'00:00',e})),...(T('meds')?groupDoses(S.medlog.filter(x=>x.date===d&&!mealOf(x))):[])].sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
   let h=(T('mood')?moodCard(d):'')+bowelCard(d)+(T('symptoms')?stomachCard(d):'')+card('Notes about the day',`<div class="field"><label class="sr" for="dnote">Notes about the day</label><textarea id="dnote" placeholder="Energy, sleep, cravings, stress" data-bind="day:diaryNote" data-date="${d}">${esc(day.diaryNote||'')}</textarea></div>`);
   h+=`<div class="btnrow"><button class="btn primary" data-act="add-meal">${ic('plus')} Add meal</button>${T('meds')?`<button class="btn" data-act="add-dose">${ic('meds',16)} Log medication</button>`:''}</div>`;
   let list='',lastMeal=null;
   items.forEach(it=>{
-    if(it.k==='m'){
+    if(it.k==='mg'){
+      const mt=it.t;
+      if(lastMeal){const mins=(+mt.slice(0,2)*60+ +mt.slice(3))-(+lastMeal.slice(0,2)*60+ +lastMeal.slice(3));if(mins>0)list+=`<div class="gap">${Math.floor(mins/60)}h ${pad(mins%60)}m since previous meal</div>`}
+      lastMeal=mt;list+=mealGroupRow(it.xs,d);
+    }else if(it.k==='m'){
       const m=it.m;
       if(lastMeal&&m.time){const mins=(+m.time.slice(0,2)*60+ +m.time.slice(3))-(+lastMeal.slice(0,2)*60+ +lastMeal.slice(3));if(mins>0)list+=`<div class="gap">${Math.floor(mins/60)}h ${pad(mins%60)}m since previous meal</div>`}
       if(m.time)lastMeal=m.time;
@@ -3099,6 +3118,7 @@ const ACT={
   'lift-addset':()=>{const l=$('#lf-sets');if(l)l.insertAdjacentHTML('beforeend',liftRow('','',l.dataset.timed==='1',''))},
   'tm-set':t=>{const row=t.closest('.lf-row'),sc=row&&row.querySelector('[name=secs]'),n=toNum(sc&&sc.value);if(!n){toast('Enter the seconds first.');return}const ex=t.closest('.wk-ex');tmStart(n,(ex?ex.dataset.n:'Set'))},
   'timer-open':()=>openTimerSheet(),
+  'meal-group':t=>openMealGroup(t.dataset.d,t.dataset.t,t.dataset.ty),
   'wk-addex':t=>{const box=document.querySelector('#sheet-root #wk-extra');if(!box)return;SH.xn=(SH.xn||0)+1;box.insertAdjacentHTML('beforeend',wkExtraBlock('x'+SH.xn+'_'));const nm=box.lastElementChild.querySelector('[name=exname]');nm&&nm.focus()},
   'rest-set':t=>{S.settings.restSecs=+t.dataset.s;save();const g=t.closest('.chips');g.querySelectorAll('.chip').forEach(c=>{const on=c===t;c.classList.toggle('on',on);c.setAttribute('aria-pressed',on)})},
   'timer-quick':t=>tmStart(+t.dataset.s,'Rest'),
